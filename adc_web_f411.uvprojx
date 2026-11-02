@@ -446,6 +446,11 @@
               <FilePath>.\src\clock.h</FilePath>
             </File>
             <File>
+              <FileName>command_cycle.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\src\command_cycle.c</FilePath>
+            </File>
+            <File>
               <FileName>usart_console.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\src\usart_console.c</FilePath>

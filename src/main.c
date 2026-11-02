@@ -1,5 +1,6 @@
 #include "board.h"
 #include "command_store.h"
+#include "command_cycle.h"
 #include "config.h"
 #include "help_store.h"
 #include "http.h"
@@ -50,6 +51,7 @@ int main(void)
         }
         rtc_poll();
         usart_poll();
+        command_cycle_poll();
         if (bench_network_poll())
         {
             http_reset();
@@ -91,8 +93,13 @@ int main(void)
             http_reset();
             network_ready = w5500_init();
         }
-        command_store_poll();
-        help_store_poll();
-        __WFI();
+        usart_poll();
+        command_cycle_poll();
+        if (!command_cycle_running())
+        {
+            command_store_poll();
+            help_store_poll();
+            __WFI();
+        }
     }
 }

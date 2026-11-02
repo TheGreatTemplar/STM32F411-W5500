@@ -305,7 +305,8 @@ http_route_t http_parse(const char *request, size_t size)
     {
         return HTTP_COMMANDS;
     }
-    if ((path_size == 10U && memcmp(path, "/api/usart", 10U) == 0) ||
+    if ((path_size == 10U && memcmp(path, "/api/cycle", 10U) == 0 && post) ||
+        (path_size == 10U && memcmp(path, "/api/usart", 10U) == 0) ||
         (path_size == 19U && memcmp(path, "/api/settings/apply", 19U) == 0) ||
         (path_size == 13U && memcmp(path, "/api/settings", 13U) == 0) ||
         ((path_size == 11U) && (memcmp(path, "/api/led/on", 11U) == 0)) ||
@@ -343,7 +344,7 @@ http_route_t http_parse(const char *request, size_t size)
         {
             if (path_size == 10U)
             {
-                return HTTP_USART_CONTROL;
+                return memcmp(path, "/api/cycle", 10U) == 0 ? HTTP_CYCLE_CONTROL : HTTP_USART_CONTROL;
             }
             if (path_size == 19U)
             {
@@ -380,6 +381,10 @@ http_route_t http_parse(const char *request, size_t size)
     if ((path_size == 1U) && (path[0] == '/'))
     {
         return HTTP_PAGE;
+    }
+    if (path_size == 10U && memcmp(path, "/api/cycle", 10U) == 0)
+    {
+        return HTTP_CYCLE;
     }
     if ((path_size == 8U) && (memcmp(path, "/api/adc", 8U) == 0))
     {

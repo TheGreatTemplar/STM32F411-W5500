@@ -44,8 +44,10 @@ typedef struct
     uint32_t read_size;
     uint32_t command_name_sizes[COMMAND_STORE_COUNT];
     char command_names[COMMAND_STORE_COUNT][COMMAND_STORE_NAME_BYTES];
+    uint32_t cycle[COMMAND_STORE_COUNT];
 } store_record_t;
 
+#define V5_BYTES offsetof(store_record_t, cycle)
 #define V3_BYTES offsetof(store_record_t, command_name_sizes)
 #define V4_BYTES (V3_BYTES + 16U + 4U * 128U)
 #define V2_BYTES offsetof(store_record_t, bus)
@@ -135,6 +137,7 @@ static size_t record_bytes(const store_record_t *record)
            : record->version == 2U ? V2_BYTES
            : record->version == 3U ? V3_BYTES
            : record->version == 4U ? V4_BYTES
+           : record->version == 5U ? V5_BYTES
                                    : sizeof(*record);
 }
 
@@ -167,7 +170,11 @@ static void normalize(store_record_t *record)
         record->name_size = 7U;
         memcpy(record->name, "Default", 7U);
     }
-    record->version = 5U;
+    if (record->version < 6U)
+    {
+        memset(record->cycle, 0, sizeof(record->cycle));
+    }
+    record->version = 6U;
 }
 
 static uint32_t block_crc(const void *record, size_t size)
@@ -326,7 +333,7 @@ static bool uart_settings_valid(const store_record_t *record)
 static bool valid_record(const store_record_t *record)
 {
     uint32_t i;
-    if ((record->magic != STORE_MAGIC) || (record->version < 1U || record->version > 5U) ||
+    if ((record->magic != STORE_MAGIC) || (record->version < 1U || record->version > 6U) ||
         (record->commit != STORE_COMMIT) || (record->payload_size != record_bytes(record) - 24U) ||
         (record->crc != record_crc(record)) || (record->mode > 3U) || (record->lsb > 1U) ||
         (record->cs_high > 1U) || (record->ascii > 1U))
@@ -365,6 +372,11 @@ static bool valid_record(const store_record_t *record)
     }
     for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
     {
+        if (record->version >= 6U && record->cycle[i] != 0U &&
+            (record->cycle[i] > 40003U || ((record->cycle[i] >> 2U) == 0U && (record->cycle[i] & 2U) != 0U)))
+        {
+            return false;
+        }
         if (record->lengths[i] > COMMAND_STORE_TEXT_MAX ||
             (record->version >= 4U &&
              ((record->version == 4U && record->command_name_sizes[i] > 128U) ||
@@ -757,6 +769,34 @@ static bool parse_snapshot(const char *body, size_t size)
         memcpy(candidate.command_names[i], body + offset, length);
         offset += length;
     }
+    if (offset != size)
+    {
+        if (size - offset < 7U || memcmp(body + offset, "\ncycle=", 7U) != 0)
+        {
+            return false;
+        }
+        offset += 7U;
+        for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
+        {
+            uint32_t value = 0U;
+            size_t digits = 0U;
+            while (offset < size && body[offset] >= '0' && body[offset] <= '9')
+            {
+                value = value * 10U + (uint32_t)(body[offset++] - '0');
+                if (value > 40003U)
+                {
+                    return false;
+                }
+                ++digits;
+            }
+            if (digits == 0U || offset == size || body[offset++] != (i == 3U ? '\n' : ',') ||
+                ((value >> 2U) == 0U && (value & 2U) != 0U))
+            {
+                return false;
+            }
+            candidate.cycle[i] = value;
+        }
+    }
     return offset == size;
 }
 
@@ -778,7 +818,7 @@ static void begin_write(uint32_t id)
     system_job = false;
     job_bytes = sizeof(candidate);
     candidate.magic = STORE_MAGIC;
-    candidate.version = 5U;
+    candidate.version = 6U;
     candidate.sequence = generation + 1U;
     candidate.payload_size = sizeof(candidate) - 24U;
     candidate.commit = UINT32_MAX;
@@ -1320,7 +1360,7 @@ size_t command_storage_json(char *json, size_t capacity)
         "\"capacity\":%lu,\"sector_bytes\":%lu,\"slot_bytes\":%lu,"
         "\"bank_bytes\":%lu,\"slots\":%u,\"system_bytes\":%lu,"
         "\"unallocated_bytes\":%lu,\"help_bytes\":%lu,\"system_sequence\":%lu,"
-        "\"record_version\":5,\"record_bytes\":%lu,"
+        "\"record_version\":6,\"record_bytes\":%lu,"
         "\"jedec\":\"%02X%02X%02X\","
         "\"spi\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu},"
         "\"i2c\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu},\"usart\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu}}",
@@ -1415,6 +1455,15 @@ size_t command_store_json(char *json, size_t capacity)
             put_char(&writer, ',');
         }
         put_string(&writer, current.command_names[i], current.command_name_sizes[i]);
+    }
+    put_text(&writer, "],\"cycle\":[");
+    for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
+    {
+        if (i != 0U)
+        {
+            put_char(&writer, ',');
+        }
+        put_uint(&writer, current.cycle[i]);
     }
     put_text(&writer, "]}");
     if (writer.ok == 0U || writer.used >= capacity)

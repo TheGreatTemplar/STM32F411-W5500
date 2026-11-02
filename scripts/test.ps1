@@ -73,6 +73,26 @@ try
     {
         throw 'Help NOR tests failed'
     }
+    & (Join-Path $Toolchain 'armclang.exe') --target=arm-arm-none-eabi -mcpu=cortex-m4 `
+        -mthumb -mfloat-abi=soft -std=c99 -Oz -g -Wall -Wextra -Werror `
+        -D__MICROLIB -DSTM32F411xE -Isrc -Ithird_party/CMSIS/Core/Include -Ithird_party/STM32F4/Include `
+        -c tests/cycle_mock.c -o build/cycle_mock.o
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw 'Cycle mock compilation failed'
+    }
+    & (Join-Path $Toolchain 'armlink.exe') --cpu Cortex-M4 --library_type=microlib `
+        --entry test_entry --ro-base 0x08000000 --rw-base 0x20000000 `
+        --output build/cycle_test.axf build/cycle_mock.o build/command_cycle.o build/spi_console.o build/i2c_console.o
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw 'Cycle mock link failed'
+    }
+    & $Python tests/cycle_arm.py
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw 'Cycle scheduler tests failed'
+    }
     & $Python tests/run_arm_tests.py
     if ($LASTEXITCODE -ne 0)
     {

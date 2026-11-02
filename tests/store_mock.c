@@ -482,7 +482,7 @@ int test_entry(void)
     {
         uint8_t *record = media + OLD_BASE + i * 4096U;
         uint32_t word;
-        if (record[4] != 5U)
+        if (record[4] != 6U)
         {
             continue;
         }
@@ -744,7 +744,7 @@ int test_entry(void)
     init_store();
     {
         static const char uart[] = "bus=3 baud=115200 parity=0 seven=0 stops=0 ascii=0 eol=3\n"
-                                   "lengths=5,2,0,2\n55 AAFF00";
+                                   "lengths=5,2,0,2\n55 AAFF00\nnames=0,0,0,0\n\ncycle=5,10,40003,0\n";
         static const char bad_uart[] = "bus=3 baud=115200 parity=0 seven=1 stops=0 ascii=0 eol=0\n"
                                        "lengths=0,0,0,0\n";
         CHECK(command_library_save(COMMAND_LIBRARY_NEW, "UART", 4U, uart, sizeof(uart) - 1U) == STORE_OK);
@@ -754,6 +754,21 @@ int test_entry(void)
         CHECK(command_store_json(json, sizeof(json)) != 0U);
         CHECK(strstr(json, "\"bus\":3") != NULL);
         CHECK(strstr(json, "55 AA") != NULL);
+        CHECK(strstr(json, "\"cycle\":[5,10,40003,0]") != NULL);
+        /* A genuine v5 UART record remains loadable, with cycling disabled. */
+        {
+            uint8_t *record = media + 1056768U;
+            uint32_t word = 5U;
+            memcpy(record + 4U, &word, 4U);
+            word = 4068U - 24U;
+            memcpy(record + 12U, &word, 4U);
+            word = sized_crc(record, 4068U);
+            memcpy(record + 16U, &word, 4U);
+            init_store();
+            CHECK(command_library_load(128U) == STORE_OK);
+            CHECK(command_store_json(json, sizeof(json)) != 0U);
+            CHECK(strstr(json, "\"cycle\":[0,0,0,0]") != NULL);
+        }
         CHECK(command_library_save(0U, "UART", 4U, uart, sizeof(uart) - 1U) == STORE_INVALID);
         CHECK(command_library_save(COMMAND_LIBRARY_NEW, "Bad", 3U, bad_uart, sizeof(bad_uart) - 1U) == STORE_INVALID);
         CHECK(command_library_delete(128U) == STORE_OK);

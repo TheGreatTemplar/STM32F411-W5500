@@ -32,7 +32,9 @@ typedef enum
     HTTP_MCU,
     HTTP_USART,
     HTTP_USART_CONTROL,
-    HTTP_HELP
+    HTTP_HELP,
+    HTTP_CYCLE,
+    HTTP_CYCLE_CONTROL
 } http_route_t;
 
 typedef struct

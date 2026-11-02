@@ -232,6 +232,42 @@ bool usart_cursor(const char *request, size_t size, uint32_t *cursor)
     return literal(&text, end, " HTTP/1.");
 }
 
+bool usart_tx_busy(void)
+{
+    return transmitting;
+}
+
+bool usart_tx_info(const char *body, size_t size, uint32_t *duration_us)
+{
+    const char *text = body;
+    const char *end = body + size;
+    uint32_t format;
+    uint32_t eol;
+    uint8_t bytes[256];
+    size_t count;
+    size_t i;
+    if (!enabled || !literal(&text, end, "tx format=") ||
+        !decimal(&text, end, &format) || format > 1U ||
+        !literal(&text, end, " eol=") || !decimal(&text, end, &eol) || eol > 3U ||
+        !literal(&text, end, "\n") ||
+        !console_bytes_parse(text, (size_t)(end - text), format != 0U, bytes, &count, false))
+    {
+        return false;
+    }
+    for (i = 0U; data_bits == 7U && i < count; ++i)
+    {
+        if (bytes[i] > 127U)
+        {
+            return false;
+        }
+    }
+    count += eol == 3U ? 2U : eol != 0U ? 1U : 0U;
+    *duration_us = (uint32_t)(((uint64_t)count *
+        (1U + data_bits + (parity != 0U ? 1U : 0U) + stops) * 1000000U + actual_baud - 1U) /
+        actual_baud);
+    return true;
+}
+
 uint32_t usart_control(const char *body, size_t size)
 {
     const char *text = body;

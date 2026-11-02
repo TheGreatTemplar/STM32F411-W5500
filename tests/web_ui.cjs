@@ -20,6 +20,7 @@ let timerId = 0;
 let systemTimers = false;
 let systemApplyCalls = 0;
 let systemFail = false;
+let cycleMock = {running:false,bus:0,error:0,index:0,max_late_us:0,items:Array.from({length:4},()=>({count:0,duration_us:0,rx:''}))};
 let uartFailTx = false;
 let uartWire = '';
 const uartState = {enabled:false,tx_busy:false,baud:115200,actual_baud:115107,bits:8,parity:0,stop:1,
@@ -199,6 +200,8 @@ const context = vm.createContext({
     },
     location: {host: '172.16.236.220:5025'},
     AbortController,
+    AbortSignal,
+    setInterval() { return 0; },
     performance,
     setTimeout(callback, delay)
     {
@@ -223,6 +226,23 @@ const context = vm.createContext({
     async fetch(url, options)
     {
         requests.push({url, options});
+        if (url === '/api/cycle')
+        {
+            if (options.method === 'POST')
+            {
+                assert.equal(options.headers['X-Device-Control'], '1');
+                if (options.body === 'stop\n')
+                {
+                    cycleMock.running = false;
+                }
+                else
+                {
+                    cycleMock.running = true;
+                    cycleMock.bus = Number(options.body.match(/start bus=(\d+)/)[1]);
+                }
+            }
+            return {ok:true,json:async()=>structuredClone(cycleMock)};
+        }
         if (url.startsWith('/api/usart?from='))
         {
             const from = Number(url.split('=')[1]);
@@ -333,8 +353,9 @@ const context = vm.createContext({
                     command_names.push(new TextDecoder().decode(nameBytes.slice(0, size)));
                     nameBytes = nameBytes.slice(size);
                 }
-                assert.equal(nameBytes.length, 0);
-                Object.assign(saved, {id, name, has_saved: true, settings, commands, command_names});
+                const cycle = nameBytes.length ? new TextDecoder().decode(nameBytes).trim().slice(6).split(',').map(Number) : [0,0,0,0];
+                assert.equal(cycle.length, 4);
+                Object.assign(saved, {id, name, has_saved: true, settings, commands, command_names, cycle});
                 libraryRecords.set(id, structuredClone(saved));
                 flashBusy = true;
                 return {ok: true, json: async () => ({...saved, busy: true})};
@@ -659,7 +680,7 @@ async function test()
     await vm.runInContext('update()', context);
     assert.equal(requests.at(-1).url, '/api/library');
     assert.match(requests.at(-1).options.body, /^save 63 7\nDefault\n/);
-    assert.match(requests.at(-1).options.body, /lengths=5,5,0,5\n9F 00AA BB01 02\nnames=0,0,0,0\n$/);
+    assert.match(requests.at(-1).options.body, /lengths=5,5,0,5\n9F 00AA BB01 02\nnames=0,0,0,0\n\ncycle=0,0,0,0\n$/);
     assert.equal(elements.get('store-save').disabled, true);
     vm.runInContext('nextStorePoll = 0', context);
     await vm.runInContext('update()', context);
@@ -973,7 +994,7 @@ async function test()
     elements.get('library-name').input();
     elements.get('library-new').click();
     await vm.runInContext('update()', context);
-    assert.match(requests.at(-1).options.body, /bus=1.*op=1 read=2.*\nlengths=0,0,0,0\n\nnames=0,0,0,0\n$/);
+    assert.match(requests.at(-1).options.body, /bus=1.*op=1 read=2.*\nlengths=0,0,0,0\n\nnames=0,0,0,0\n\ncycle=40,40,40,40\n$/);
     vm.runInContext('nextStorePoll = 0', context);
     await vm.runInContext('update()', context);
     for (let i = 0; i < 16; ++i)
@@ -1225,6 +1246,31 @@ async function test()
     assert.equal(elements.get('uart-name-left-3').textContent, '0');
     assert.equal(elements.get('uart-name-0').value, 'Пуск');
     assert.equal(elements.get('uart-console').hidden, false);
+    await vm.runInContext('cyclePoll()', context);
+    elements.get('uart-cycle-0').checked = true;
+    elements.get('uart-cycle-2').checked = true;
+    for (let i = 0; i < 4; ++i)
+    {
+        elements.get('uart-delay-on-' + i).checked = true;
+        elements.get('uart-delay-' + i).value = '10';
+        elements.get('uart-timing-' + i).value = String(i % 2);
+    }
+    await vm.runInContext('pendingSpiConfig = null; pendingSpi.length = 0; storeWaiting = false; spiBusy = false; spiConfigBusy = false; saveBusy = false; libraryBusy = false; uartWriting = false; uartTxBusy = false; cycleControl(true)', context);
+    assert.equal(cycleMock.running, true);
+    assert.match(requests.findLast(item => item.url === '/api/cycle' && item.options.method === 'POST').options.body, /^start bus=3 mask=5\n/);
+    assert.equal(elements.get('cycle-start').disabled, true);
+    const writesBeforeCycle = requests.filter(item => item.options.method === 'POST').length;
+    await vm.runInContext("queueSave(true); controlUart('tx')", context);
+    assert.equal(requests.filter(item => item.options.method === 'POST').length, writesBeforeCycle);
+    await vm.runInContext('cycleControl(false)', context);
+    assert.equal(cycleMock.running, false);
+    assert.equal(elements.get('cycle-start').disabled, false);
+    const words = Array.from(vm.runInContext('cycleWords()', context));
+    assert.deepEqual(words, [41,42,41,42]);
+    await vm.runInContext("restoreCycle('uart', [5,0,40003,1])", context);
+    assert.equal(elements.get('uart-delay-2').value, '10000');
+    assert.equal(elements.get('uart-cycle-2').checked, true);
+    assert.equal(elements.get('uart-delay-on-3').checked, false);
     console.log('Web UI: SPI/I2C, USART DMA terminal/loopback/no retry, library, queue, RTC, Flash and About passed');
 }
 

@@ -2,6 +2,7 @@
 #include "board.h"
 #include "build_info.h"
 #include "command_store.h"
+#include "command_cycle.h"
 #include "config.h"
 #include "help_store.h"
 #include "i2c_console.h"
@@ -21,6 +22,7 @@ typedef struct
     const char *reply_body;
     size_t used;
     size_t header_size;
+    size_t header_offset;
     size_t reply_size;
     size_t body_offset;
     size_t chunk_size;
@@ -45,6 +47,7 @@ static void reset_client(http_client_t *client)
     client->queued = false;
     client->waiting_tx = false;
     client->stage = 0U;
+    client->header_offset = 0U;
     client->body_offset = 0U;
 }
 
@@ -97,6 +100,7 @@ static bool response(http_client_t *client, unsigned int status, const char *rea
     client->reply_size = size;
     client->body_offset = 0U;
     client->stage = 0U;
+    client->header_offset = 0U;
     client->queued = true;
     client->waiting_tx = false;
     client->last_progress = board_millis();
@@ -642,8 +646,35 @@ static bool usart_response(http_client_t *client, bool writing)
 
 static bool dispatch(http_client_t *client, http_route_t route, const adc_snapshot_t *adc)
 {
+    if (command_cycle_running() && (route == HTTP_SPI || route == HTTP_SPI_CONFIG ||
+        route == HTTP_I2C || route == HTTP_USART_CONTROL || route == HTTP_SAVE_COMMANDS ||
+        route == HTTP_LIBRARY_COMMAND || route == HTTP_APPLY_SETTINGS || route == HTTP_SAVE_SETTINGS))
+    {
+        return response(client, 409U, "Conflict", "text/plain", "Cycle running; stop first\n", 26U, "");
+    }
     switch (route)
     {
+    case HTTP_CYCLE:
+    case HTTP_CYCLE_CONTROL:
+    {
+        uint32_t cycle_error = 0U;
+        size_t bytes;
+        if (route == HTTP_CYCLE_CONTROL)
+        {
+            size_t body_size;
+            const char *body = request_body(client, &body_size);
+            cycle_error = body != NULL ? command_cycle_control(body, body_size) : 1U;
+        }
+        bytes = command_cycle_json(client->body, sizeof(client->body));
+        if (cycle_error != 0U && cycle_error != 3U)
+        {
+            const int length = snprintf(client->body, sizeof(client->body), "{\"error\":%lu}",
+                                        (unsigned long)cycle_error);
+            bytes = length > 0 ? (size_t)length : 0U;
+        }
+        return bytes != 0U && response(client, cycle_error == 0U ? 200U : 409U,
+            cycle_error == 0U ? "OK" : "Conflict", "application/json", client->body, bytes, "");
+    }
     case HTTP_HELP:
         if (!help_store_ready())
         {
@@ -751,7 +782,11 @@ static void transmit_step(uint8_t socket, http_client_t *client)
         client->last_progress = board_millis();
         if (client->stage == 0U)
         {
-            client->stage = 1U;
+            client->header_offset += client->chunk_size;
+            if (client->header_offset == client->header_size)
+            {
+                client->stage = 1U;
+            }
         }
         else
         {
@@ -768,15 +803,20 @@ static void transmit_step(uint8_t socket, http_client_t *client)
     }
     if (client->stage == 0U)
     {
-        data = client->header;
-        size = client->header_size;
+        data = client->header + client->header_offset;
+        size = client->header_size - client->header_offset;
+        if (command_cycle_running() && size > 64U)
+        {
+            size = 64U;
+        }
     }
     else
     {
+        const size_t limit = command_cycle_running() ? 64U : 1024U;
         size = client->reply_size - client->body_offset;
-        if (size > 1024U)
+        if (size > limit)
         {
-            size = 1024U;
+            size = limit;
         }
         if (client->external_body)
         {
@@ -851,9 +891,14 @@ static void poll_client(uint8_t socket, const adc_snapshot_t *adc)
         return;
     }
     {
-        const int32_t count = w5500_receive(socket, (uint8_t *)client->request + client->used,
-                                            sizeof(client->request) - client->used);
+        size_t capacity = sizeof(client->request) - client->used;
+        int32_t count;
         http_route_t route;
+        if (command_cycle_running() && capacity > 64U)
+        {
+            capacity = 64U;
+        }
+        count = w5500_receive(socket, (uint8_t *)client->request + client->used, capacity);
         if (count < 0)
         {
             w5500_close(socket);
@@ -894,6 +939,8 @@ void http_poll(const adc_snapshot_t *adc)
     {
         const uint8_t socket = (uint8_t)((next_socket + i) % APP_HTTP_SOCKETS);
         poll_client(socket, adc);
+        usart_poll();
+        command_cycle_poll();
     }
     next_socket = (uint8_t)((next_socket + 1U) % APP_HTTP_SOCKETS);
 }

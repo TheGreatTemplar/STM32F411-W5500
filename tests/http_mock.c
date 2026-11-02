@@ -462,6 +462,8 @@ static bool framing_ok(void)
     } while (0)
 
 int test_entry(void);
+static bool cycle_active;
+
 int test_entry(void)
 {
     adc_snapshot_t adc = {{0U, 4095U}, 40U, 3U, 1U};
@@ -880,5 +882,49 @@ int test_entry(void)
             CHECK(strstr(output, "409 Conflict") != NULL && system_sequence == 1U);
         }
     }
+    cycle_active = true;
+    prepare("POST /api/spi/config HTTP/1.1\r\nX-Device-Control: 1\r\nContent-Length: 1\r\n\r\nx");
+    pump(&adc);
+    CHECK(strstr(output, "409 Conflict") != NULL && framing_ok());
+    prepare("GET /api/cycle HTTP/1.1\r\n\r\n");
+    pump(&adc);
+    CHECK(strstr(output, "200 OK") != NULL && framing_ok());
+    prepare("POST /api/cycle HTTP/1.1\r\nContent-Length: 5\r\n\r\nstop\n");
+    pump(&adc);
+    CHECK(strstr(output, "400 Bad Request") != NULL && framing_ok());
+    prepare("POST /api/cycle HTTP/1.1\r\nX-Device-Control: 1\r\nContent-Length: 5\r\n\r\nstop\n");
+    pump(&adc);
+    CHECK(strstr(output, "200 OK") != NULL && framing_ok());
+    cycle_active = false;
     return 0;
+}
+
+/* HTTP route integration: hardware scheduler behavior is tested in cycle_mock.c. */
+bool command_cycle_running(void)
+{
+    return cycle_active;
+}
+uint32_t command_cycle_control(const char *body, size_t size)
+{
+    (void)body;
+    (void)size;
+    return 0U;
+}
+size_t command_cycle_json(char *json, size_t capacity)
+{
+    const char *text = "{\"running\":false,\"bus\":0,\"error\":0}";
+    const size_t size = strlen(text);
+    if (size >= capacity)
+    {
+        return 0U;
+    }
+    memcpy(json, text, size + 1U);
+    return size;
+}
+
+void command_cycle_poll(void)
+{
+}
+void usart_poll(void)
+{
 }
