@@ -114,12 +114,12 @@
         .result-title .hint { margin: 0; }
         .command-card .spi-output { margin: 6px 0; font-size: 13px; }
         .input-error { background: #ffe082; color: #332600 !important; padding: 6px 10px; border-radius: 6px; }
-        .command-heading { display: grid; grid-template-columns: minmax(340px,62%) minmax(0,1fr); gap: 16px; align-items: center; height: 44px; }
+        .command-heading { display: grid; grid-template-columns: minmax(300px,54%) minmax(0,1fr); gap: 8px; align-items: center; height: 44px; }
         .command-heading label { font-size: 14px; line-height: 20px; white-space: nowrap; }
-        .command-label { display: grid; grid-template-columns: 82px 132px minmax(65px,1fr) 24px; align-items: center; gap: 8px; min-width: 0; }
+        .command-label { display: grid; grid-template-columns: max-content max-content minmax(65px,1fr) 24px; align-items: center; gap: 8px; min-width: 0; }
         .command-label .hint { white-space: nowrap; }
         .command-name { width: 100%; min-width: 65px; height: 30px; padding: 4px 8px; color: #e9eff5; background: #101923; border: 1px solid #476273; border-radius: 8px; font: inherit; font-size: 14px; }
-        @media (max-width: 420px) { .command-label { grid-template-columns: 68px 105px minmax(65px,1fr) 20px; gap: 6px; } .command-label .hint { font-size: 11px; } .command-heading label { font-size: 12px; } }
+        @media (max-width: 420px) { .command-label { grid-template-columns: max-content max-content minmax(65px,1fr) 20px; gap: 6px; } .command-label .hint { font-size: 11px; } .command-heading label { font-size: 12px; } }
         .command-message { height: 32px; min-height: 0; line-height: 20px; font-size: 13px; margin: 0; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .library-controls { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; width: 326px; flex: none; height: 36px; }
         .library-controls button { min-width: 0; height: 36px; padding: 5px 8px; font-size: 14px; white-space: nowrap; }
@@ -440,19 +440,19 @@
                 <div class="uart-settings"><label>Формат<select id="uart-format"><option value="0">HEX</option><option value="1">ASCII</option></select></label><label id="uart-eol-label">Окончание строки<select id="uart-eol"><option value="0">None</option><option value="1">CR</option><option value="2">LF</option><option value="3">CRLF</option></select></label></div>
                 <p id="uart-message" role="status"></p>
                 <div class="uart-command-card">
-                    <div class="result-title"><span>Команда 1</span><span class="hint">TX · до 256 байт</span></div>
+                    <div class="command-heading"><div class="command-label"><label for="uart-command">Команда 1</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="uart-name-0" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 1, до 48 символов"><span class="name-remaining" id="uart-name-left-0" title="Осталось символов">48</span></div><p id="uart-message-0" class="command-message" role="status"></p></div>
                     <div class="command-editor"><textarea rows="1" id="uart-command" maxlength="768" spellcheck="false" aria-label="Команда USART 1">55 AA 00 FF</textarea><button type="button" id="uart-send" disabled><span>Передать</span><span class="send-count" id="uart-count">4 Б</span></button></div>
                 </div>
                 <div class="uart-command-card">
-                    <div class="result-title"><span>Команда 2</span><span class="hint">TX · до 256 байт</span></div>
+                    <div class="command-heading"><div class="command-label"><label for="uart-command-1">Команда 2</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="uart-name-1" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 2, до 48 символов"><span class="name-remaining" id="uart-name-left-1" title="Осталось символов">48</span></div><p id="uart-message-1" class="command-message" role="status"></p></div>
                     <div class="command-editor"><textarea rows="1" id="uart-command-1" maxlength="768" spellcheck="false" aria-label="Команда USART 2"></textarea><button type="button" id="uart-send-1" disabled><span>Передать</span><span class="send-count" id="uart-count-1">0 Б</span></button></div>
                 </div>
                 <div class="uart-command-card">
-                    <div class="result-title"><span>Команда 3</span><span class="hint">TX · до 256 байт</span></div>
+                    <div class="command-heading"><div class="command-label"><label for="uart-command-2">Команда 3</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="uart-name-2" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 3, до 48 символов"><span class="name-remaining" id="uart-name-left-2" title="Осталось символов">48</span></div><p id="uart-message-2" class="command-message" role="status"></p></div>
                     <div class="command-editor"><textarea rows="1" id="uart-command-2" maxlength="768" spellcheck="false" aria-label="Команда USART 3"></textarea><button type="button" id="uart-send-2" disabled><span>Передать</span><span class="send-count" id="uart-count-2">0 Б</span></button></div>
                 </div>
                 <div class="uart-command-card">
-                    <div class="result-title"><span>Команда 4</span><span class="hint">TX · до 256 байт</span></div>
+                    <div class="command-heading"><div class="command-label"><label for="uart-command-3">Команда 4</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="uart-name-3" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 4, до 48 символов"><span class="name-remaining" id="uart-name-left-3" title="Осталось символов">48</span></div><p id="uart-message-3" class="command-message" role="status"></p></div>
                     <div class="command-editor"><textarea rows="1" id="uart-command-3" maxlength="768" spellcheck="false" aria-label="Команда USART 4"></textarea><button type="button" id="uart-send-3" disabled><span>Передать</span><span class="send-count" id="uart-count-3">0 Б</span></button></div>
                 </div>
                 <div class="uart-journal-heading"><div class="result-title"><span>RX · журнал</span><span class="hint">Последние 8192 символа · без сохранения во Flash</span></div><button type="button" id="uart-clear">Очистить журнал</button></div>
@@ -2049,7 +2049,7 @@
         }
         function draftSnapshot()
         {
-            return JSON.stringify([get('library-name').value || '', settingsLine(), ...Array.from({length: 4}, (_, i) => [uartVisible ? '' : get('spi-name-' + i).value, commandText(i)])]);
+            return JSON.stringify([get('library-name').value || '', settingsLine(), ...Array.from({length: 4}, (_, i) => [get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value, commandText(i)])]);
         }
         function markDirty()
         {
@@ -2134,10 +2134,17 @@
             }
             for (let i = 0; i < 4; ++i)
             {
-                const error = uartVisible ? (texts[i] && !uartCount(i) ? 'Проверь параметры USART и данные команды.' : '') : commandNameError(get('spi-name-' + i).value) || validateText(texts[i], true);
+                const error = commandNameError(get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value) || (uartVisible ? (texts[i] && !uartCount(i) ? 'Проверь параметры USART и данные команды.' : '') : validateText(texts[i], true));
                 if (error || texts[i].length > 768)
                 {
-                    spiMessage(i, error || 'Максимум 768 символов для сохранения.', true);
+                    if (uartVisible)
+                    {
+                        uartMessage(error || 'Максимум 768 символов для сохранения.', true, i);
+                    }
+                    else
+                    {
+                        spiMessage(i, error || 'Максимум 768 символов для сохранения.', true);
+                    }
                     get('store-status').className = 'input-error';
                     setText(get('store-status'), 'Команда ' + (i + 1) + ': ' + (error || 'Максимум 768 символов для сохранения.'));
                     return;
@@ -2150,7 +2157,7 @@
                 setText(get('store-status'), 'Имя: от 1 до 32 символов, без управляющих символов и слешей.');
                 return;
             }
-            const names = Array.from({length: 4}, (_, i) => uartVisible ? '' : get('spi-name-' + i).value || '');
+            const names = Array.from({length: 4}, (_, i) => get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value || '');
             const snapshot = settingsLine() + '\nlengths=' + texts.map((text) => text.length).join(',') + '\n' + texts.join('') +
                 '\nnames=' + names.map(name => new TextEncoder().encode(name).length).join(',') + '\n' + names.join('');
             pendingSave = 'save ' + (asNew ? 192 : selectedSet) + ' ' + new TextEncoder().encode(name).length + '\n' + name + '\n' + snapshot;
@@ -2192,6 +2199,9 @@
                     {
                         uartField('command', i).value = data.commands[i];
                         uartLast[i] = data.commands[i];
+                        get('uart-name-' + i).value = data.command_names?.[i] || '';
+                        updateUartName(i);
+                        uartMessage('', false, i);
                         uartCount(i);
                     }
                     uartConfigLoaded = true;
@@ -3331,10 +3341,11 @@
         let uartLost = 0;
         let uartConfigLoaded = false;
         let uartOperation = 0;
-        function uartMessage(text, error = false)
+        function uartMessage(text, error = false, index = null)
         {
-            get('uart-message').className = error ? 'input-error' : '';
-            setText(get('uart-message'), text);
+            const element = get(index === null ? 'uart-message' : 'uart-message-' + index);
+            element.className = (index === null ? '' : 'command-message') + (error ? ' input-error' : '');
+            setText(element, text);
         }
         function uartButtons()
         {
@@ -3515,12 +3526,13 @@
             {
                 return;
             }
+            const message = (text, error = false) => uartMessage(text, error, kind === 'tx' ? index : null);
             let body;
             if (kind === 'start')
             {
                 if (get('uart-bits').value === '7' && get('uart-parity').value === '0')
                 {
-                    uartMessage('Для 7 бит выбери Odd или Even.', true);
+                    message('Для 7 бит выбери Odd или Even.', true);
                     return;
                 }
                 body = 'start baud=' + get('uart-baud').value + ' bits=' + get('uart-bits').value +
@@ -3534,7 +3546,7 @@
             {
                 if (!uartCount(index))
                 {
-                    uartMessage('Введи от 1 до 256 байт. HEX — полные пары, ASCII — 1…127.', true);
+                    message('Введи от 1 до 256 байт. HEX — полные пары, ASCII — 1…127.', true);
                     return;
                 }
                 body = 'tx format=' + get('uart-format').value + ' eol=' + get('uart-eol').value + '\n' + uartField('command', index).value;
@@ -3553,11 +3565,11 @@
                 {
                     uartConfigLoaded = false;
                 }
-                uartMessage(kind === 'tx' ? 'Передача принята DMA. Завершение — по TX и статусу USART.' : 'Параметры USART применены.');
+                message(kind === 'tx' ? 'Передача принята DMA. Завершение — по TX и статусу USART.' : 'Параметры USART применены.');
             }
             catch (error)
             {
-                uartMessage(error.message, true);
+                message(error.message, true);
             }
             finally
             {
@@ -3571,6 +3583,12 @@
             get('uart-' + id).addEventListener('change', () => controlUart('start'));
         }
 
+        function updateUartName(index)
+        {
+            const field = get('uart-name-' + index);
+            field.value = Array.from(field.value).slice(0, 48).join('');
+            setText(get('uart-name-left-' + index), String(48 - Array.from(field.value).length));
+        }
         get('uart-clear').addEventListener('click', () =>
         {
             get('uart-rx').value = '';
@@ -3578,6 +3596,13 @@
         for (let i = 0; i < 4; ++i)
         {
             uartField('send', i).addEventListener('click', () => controlUart('tx', i));
+            get('uart-name-' + i).addEventListener('input', () =>
+            {
+                updateUartName(i);
+                const error = commandNameError(get('uart-name-' + i).value);
+                uartMessage(error, !!error, i);
+                draftDirty = true;
+            });
             uartField('command', i).addEventListener('input', () =>
             {
                 const field = uartField('command', i);
@@ -3587,7 +3612,7 @@
                     if (!/^[0-9a-fA-F]*$/.test(raw) || raw.length > 512)
                     {
                         field.value = uartLast[i];
-                        uartMessage('HEX: разрешены только 0–9, A–F. До 256 байт.', true);
+                        uartMessage('HEX: разрешены только 0–9, A–F. До 256 байт.', true, i);
                     }
                     else
                     {
@@ -3596,7 +3621,7 @@
                         const position = digitsBefore + Math.max(0,Math.ceil(digitsBefore / 2) - 1);
                         field.setSelectionRange(position,position);
                         uartLast[i] = field.value;
-                        uartMessage('');
+                        uartMessage('', false, i);
                     }
                 }
                 draftDirty = true;

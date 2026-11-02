@@ -1192,7 +1192,7 @@ async function test()
     uartFailTx = true;
     await vm.runInContext("controlUart('tx')",context);
     assert.equal(requests.filter(r=>r.url==='/api/usart').length,uartWrites+1);
-    assert.match(elements.get('uart-message').textContent,/Нет подтверждения/);
+    assert.match(elements.get('uart-message-0').textContent,/Нет подтверждения/);
     uartFailTx = false;
     await vm.runInContext("controlUart('stop')",context);
     assert.equal(uartState.enabled,false);
@@ -1204,19 +1204,26 @@ async function test()
     await new Promise(setImmediate);
     elements.get('library-name').value = 'UART bench';
     const uartMessages = ['55 AA', '01 02', 'FF', '00'];
+    const uartNames = ['Пуск', '日本語', 'Read status', '😀'.repeat(48)];
     for (let i = 0; i < 4; ++i)
     {
         elements.get(i === 0 ? 'uart-command' : 'uart-command-' + i).value = uartMessages[i];
+        elements.get('uart-name-' + i).value = uartNames[i];
+        elements.get('uart-name-' + i).input();
     }
     await vm.runInContext('queueSave(true); update()', context);
     assert.match(requests.findLast(item => item.options?.body?.startsWith('save ')).options.body, /bus=3 baud=/);
     await vm.runInContext('update(); update()', context);
     assert.equal(saved.settings.bus, 3);
     assert.deepEqual(saved.commands, uartMessages);
+    assert.deepEqual(saved.command_names, uartNames);
     assert.ok(saved.id >= 128 && saved.id < 192);
     await vm.runInContext('draftDirty = false; showStore(' + JSON.stringify(saved) + ', true)', context);
     await new Promise(setImmediate);
     assert.equal(elements.get('uart-command-3').value, '00');
+    assert.equal(elements.get('uart-name-3').value, uartNames[3]);
+    assert.equal(elements.get('uart-name-left-3').textContent, '0');
+    assert.equal(elements.get('uart-name-0').value, 'Пуск');
     assert.equal(elements.get('uart-console').hidden, false);
     console.log('Web UI: SPI/I2C, USART DMA terminal/loopback/no retry, library, queue, RTC, Flash and About passed');
 }
