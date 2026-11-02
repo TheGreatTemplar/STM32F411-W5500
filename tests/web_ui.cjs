@@ -1271,6 +1271,12 @@ async function test()
     assert.equal(elements.get('uart-delay-2').value, '10000');
     assert.equal(elements.get('uart-cycle-2').checked, true);
     assert.equal(elements.get('uart-delay-on-3').checked, false);
+    await vm.runInContext("consoleBus = 1; get('i2c-operation').value = '0'; get('i2c-address').value = '50'", context);
+    for (const rate of [10000,20000,25000,50000,100000,200000,250000,400000,500000,800000,1000000])
+    {
+        assert.equal(vm.runInContext("get('i2c-hz').value = '" + rate + "'; i2cSettingsError()", context), '');
+    }
+    assert.notEqual(vm.runInContext("get('i2c-hz').value = '1000001'; i2cSettingsError()", context), '');
     console.log('Web UI: SPI/I2C, USART DMA terminal/loopback/no retry, library, queue, RTC, Flash and About passed');
 }
 

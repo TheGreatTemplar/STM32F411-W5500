@@ -491,7 +491,7 @@
                 </fieldset>
                 <fieldset class="i2c-only i2c-options" hidden><legend>Адрес I2C · HEX</legend><label>0x<input id="i2c-address" value="50" maxlength="2" spellcheck="false" aria-label="7-битный адрес I2C"></label><span class="hint">7 бит · 08–77</span></fieldset>
                 <fieldset class="i2c-only i2c-options" hidden><legend>Операция I2C</legend><select id="i2c-operation" aria-label="Операция I2C"><option value="0">Запись</option><option value="1">Чтение</option><option value="2">Запись → чтение</option></select><label>RX · байт<input id="i2c-read" type="number" value="1" min="1" max="256" step="1" aria-label="Количество байт чтения"></label></fieldset>
-                <div class="spi-selects"><label class="i2c-only" hidden>Частота<select id="i2c-hz"><option value="100000">100 кГц</option><option value="400000">400 кГц</option></select></label><label class="spi-only">Частота<select id="spi-hz"><option id="spi-legacy-rate" value="" hidden disabled>—</option><option value="187500">187,5 кГц</option><option value="375000">375 кГц</option><option value="750000" selected>750 кГц</option><option value="1500000">1,5 МГц</option><option value="3000000">3 МГц</option><option value="6000000">6 МГц</option><option value="12000000">12 МГц</option><option value="24000000">24 МГц</option></select></label>
+                <div class="spi-selects"><label class="i2c-only" hidden>Частота<select id="i2c-hz"><option value="10000">10 кГц</option><option value="20000">20 кГц</option><option value="25000">25 кГц</option><option value="50000">50 кГц</option><option value="100000" selected>100 кГц</option><option value="200000">200 кГц</option><option value="250000">250 кГц</option><option value="400000">400 кГц</option><option value="500000">500 кГц · опытный</option><option value="800000">800 кГц · опытный</option><option value="1000000">1 МГц · опытный</option></select></label><label class="spi-only">Частота<select id="spi-hz"><option id="spi-legacy-rate" value="" hidden disabled>—</option><option value="187500">187,5 кГц</option><option value="375000">375 кГц</option><option value="750000" selected>750 кГц</option><option value="1500000">1,5 МГц</option><option value="3000000">3 МГц</option><option value="6000000">6 МГц</option><option value="12000000">12 МГц</option><option value="24000000">24 МГц</option></select></label>
                 <label>Формат<select id="spi-format"><option value="hex">HEX-байты</option><option value="ascii">ASCII-текст</option></select></label></div>
             </div>
             <p class="hint" id="bus-hint">Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. Для чтения добавляй нужные 00/FF; байты RX без протокольной проверки не подтверждают ответ микросхемы.</p>
@@ -658,6 +658,17 @@
             "Сбросить поправку RTC до 0 ppm? Нулевая поправка будет сохранена во Flash и применена к часам.": "Reset RTC correction to 0 ppm? The zero correction will be saved to Flash and applied to the clock.",
             "Сбросить": "Reset",
             "Тест USART": "USART test",
+            "10 кГц": "10 kHz",
+            "20 кГц": "20 kHz",
+            "25 кГц": "25 kHz",
+            "50 кГц": "50 kHz",
+            "100 кГц": "100 kHz",
+            "200 кГц": "200 kHz",
+            "250 кГц": "250 kHz",
+            "400 кГц": "400 kHz",
+            "500 кГц · опытный": "500 kHz · experimental",
+            "800 кГц · опытный": "800 kHz · experimental",
+            "1 МГц · опытный": "1 MHz · experimental",
             "мс": "ms",
             "В цикле": "In cycle",
             "Задержка": "Delay",
@@ -833,6 +844,17 @@
             "байт": "bytes",
             "мкс": "us",
             "отклик:": "response:",
+            "10 кГц": "10 kHz",
+            "20 кГц": "20 kHz",
+            "25 кГц": "25 kHz",
+            "50 кГц": "50 kHz",
+            "100 кГц": "100 kHz",
+            "200 кГц": "200 kHz",
+            "250 кГц": "250 kHz",
+            "400 кГц": "400 kHz",
+            "500 кГц · опытный": "500 kHz · 実験",
+            "800 кГц · опытный": "800 kHz · 実験",
+            "1 МГц · опытный": "1 MHz · 実験",
             "мс": "ms",
             "режим": "mode",
             "с": "s",
@@ -1439,6 +1461,12 @@
             }
         }
         const helpTips = {
+            "i2c-hz": [
+                "10…400 кГц: штатные режимы. 500/800 кГц и 1 МГц: опытные, фильтр выключен, нужны быстрые фронты и проверка осциллографом. Значение — расчётное, не измеренное.",
+                "10…400 kHz: normal modes. 500/800 kHz and 1 MHz: experimental, filter off; require fast edges and oscilloscope verification. Rate is calculated, not measured.",
+                "10〜400 kHzは通常モード。500/800 kHzと1 MHzは実験用、フィルター無効。速い立ち上がりとオシロスコープ確認が必要。表示は計算値。"
+            ],
+
             "spi-msb": ["Сначала старший бит каждого байта.", "Most significant bit first in each byte.", "各バイトの上位ビットから送信。"],
             "spi-lsb": ["Сначала младший бит каждого байта.", "Least significant bit first in each byte.", "各バイトの下位ビットから送信。"],
             "spi-cs-low": ["CS активен низким уровнем на протяжении всей посылки.", "CS stays low for the entire transaction.", "転送中はCSをLOWに保持。"],
@@ -2009,7 +2037,7 @@
                 return 'I2C: адрес HEX от 08 до 77, без сдвига на бит R/W.';
             }
             const operation = get('i2c-operation').value;
-            if (!['0','1','2'].includes(operation) || !['100000','400000'].includes(get('i2c-hz').value))
+            if (!['0','1','2'].includes(operation) || !['10000','20000','25000','50000','100000','200000','250000','400000','500000','800000','1000000'].includes(get('i2c-hz').value))
             {
                 return 'I2C: некорректные настройки.';
             }

@@ -20,7 +20,7 @@ def run(uc, symbols, call):
     for body in [base + b'AA' * 257, base + b'G0', base + b'A', base,
                  base.replace(b'addr=80', b'addr=7') + b'00',
                  base.replace(b'addr=80', b'addr=120') + b'00',
-                 base.replace(b'hz=100000', b'hz=1000000') + b'00',
+                 base.replace(b'hz=100000', b'hz=1000001') + b'00',
                  base.replace(b'bus=1', b'bus=2') + b'00',
                  base.replace(b'op=2', b'op=9') + b'00',
                  base.replace(b'read=4', b'read=0') + b'00',
@@ -67,6 +67,8 @@ def run(uc, symbols, call):
             write32(reg + 0x18, 0)
 
     def write_dr(machine, access, address, size, value, unused):
+        if state.get('wire_time'):
+            write32(symbols['tick_ms'], (read32(symbols['tick_ms']) + 1) & 0xFFFFFFFF)
         if state['addressing']:
             state['addressing'] = False
             state['reading'] = bool(value & 1)
@@ -93,6 +95,8 @@ def run(uc, symbols, call):
                     assert cr & 0x400 and not cr & 0x800
             write32(reg + 0x14, 0xC4)  # TXE, RXNE, BTF.
         if address == reg + 0x10:
+            if state.get('wire_time'):
+                write32(symbols['tick_ms'], (read32(symbols['tick_ms']) + 1) & 0xFFFFFFFF)
             assert state['reading']
             write32(reg + 0x10, state['read'] & 255)
             state['read'] += 1
@@ -101,12 +105,12 @@ def run(uc, symbols, call):
              uc.hook_add(UC_HOOK_MEM_WRITE, write_dr, begin=reg + 0x10, end=reg + 0x13),
              uc.hook_add(UC_HOOK_MEM_READ, read_reg, begin=reg + 0x10, end=reg + 0x1B)]
 
-    def exchange(operation, length, hz=100000, fault=None, tx=b'00 10'):
+    def exchange(operation, length, hz=100000, fault=None, tx=b'00 10', wire_time=False):
         body = f'bus=1 hz={hz} addr=80 op={operation} read={length} format=hex\n'.encode()
         assert parse(body + (b'' if operation == 1 else tx))[0] == 1
         state.clear()
         state.update(steps=0, events=[], addressing=False, reading=False, read=0,
-                     tx=[], length=length, fault=fault)
+                     tx=[], length=length, fault=fault, wire_time=wire_time)
         write32(reg, 0)
         write32(reg + 0x14, 0)
         write32(reg + 0x18, 2 if fault == 'busy' else 0)
@@ -121,20 +125,30 @@ def run(uc, symbols, call):
         assert read32(0x40013000) == spi1 and read32(0x40003800) == spi2
         return result, stats
 
-    for hz in [100000, 400000]:
+    for hz in [10000, 20000, 25000, 50000, 100000, 200000, 250000, 400000, 500000, 800000, 1000000]:
         for op in [1, 2]:
             for length in [1, 2, 3, 4, 16, 256]:
                 result, stats = exchange(op, length, hz)
                 assert result == 0, (op, length, state)
                 assert stats[0] == (2 if op == 2 else 0) and stats[1] == length
-                assert stats[2] > 0 and stats[3] == (100000 if hz == 100000 else 400000)
+                assert stats[2] > 0 and stats[3] == hz
                 assert bytes(uc.mem_read(0x20018400, length)) == bytes(range(256))[:length]
                 assert state['events'].count('start') == (2 if op == 2 else 1)
                 assert [item for item in state['events'] if isinstance(item, tuple) and item[0] == 'stop'] == [('stop', max(0, length - 2))]
                 addresses = [item[1] for item in state['events'] if isinstance(item, tuple) and item[0] == 'address']
                 assert addresses == ([0xA0, 0xA1] if op == 2 else [0xA1])
-                assert read32(reg + 0x1C) == (240 if hz == 100000 else 0x8028)
+                assert read32(reg + 0x1C) == (48000000 // ((2 if hz <= 100000 else 3) * hz)) | (0 if hz <= 100000 else 0x8000)
+                assert read32(reg + 0x20) == (49 if hz <= 100000 else 15 if hz <= 400000 else 6)
+                assert read32(reg + 0x24) == (0 if hz <= 400000 else 0x10)
+                expected_timeout = ((2 + (2 if op == 2 else 0) + length) * 9000 + hz - 1) // hz + 100
+                assert read32(symbols['transfer_timeout_ms']) == expected_timeout
+    # Each modeled 10 kHz byte consumes one millisecond, conservatively rounding 0.9 ms.
+    tick_before = read32(symbols['tick_ms'])
+    assert exchange(2, 256, hz=10000, tx=b'AA' * 256, wire_time=True)[0] == 0
+    assert (read32(symbols['tick_ms']) - tick_before) & 0xFFFFFFFF >= 512
+    assert read32(symbols['transfer_timeout_ms']) > 500
     assert exchange(0, 0)[0] == 0
+    assert read32(reg + 0x24) == 0 and read32(reg + 0x20) == 49
     assert state['tx'] == [0, 16]
     assert exchange(0, 0, tx=b'AA' * 256)[0] == 0
     assert state['tx'] == [0xAA] * 256

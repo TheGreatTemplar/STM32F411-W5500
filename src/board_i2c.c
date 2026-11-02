@@ -5,6 +5,7 @@
 #define I2C_ERRORS (I2C_SR1_AF | I2C_SR1_BERR | I2C_SR1_ARLO | I2C_SR1_OVR)
 
 static uint32_t transfer_start;
+static uint32_t transfer_timeout_ms;
 static i2c_error_t transfer_error;
 
 void board_i2c_init(void)
@@ -22,14 +23,20 @@ void board_i2c_init(void)
 
 static void configure(uint32_t hz)
 {
+    const bool fast = hz > 100000U;
+    const bool experimental = hz > 400000U;
+    const uint32_t divider = fast ? 3U : 2U;
+    const uint32_t ccr = BOARD_PCLK1_HZ / (divider * hz);
     RCC->APB1RSTR |= RCC_APB1RSTR_I2C1RST;
     RCC->APB1RSTR &= ~RCC_APB1RSTR_I2C1RST;
     I2C1->CR1 = 0U;
     I2C1->CR2 = BOARD_PCLK1_HZ / 1000000U;
     I2C1->OAR1 = 1UL << 14U;
-    I2C1->CCR = hz == 100000U ? 240U : I2C_CCR_FS | 40U;
-    I2C1->TRISE = hz == 100000U ? 49U : 15U;
-    I2C1->FLTR = 0U;
+    I2C1->CCR = ccr | (fast ? I2C_CCR_FS : 0U);
+    /* >400 kHz is an experimental electrical configuration, not a certified Fm+ solution. */
+    I2C1->TRISE = experimental ? 6U : fast ? 15U : 49U;
+    I2C1->FLTR = experimental ? I2C_FLTR_ANOFF : 0U;
+    GPIOB->OSPEEDR = (GPIOB->OSPEEDR & ~(15UL << 16U)) | ((experimental ? 10UL : 5UL) << 16U);
     I2C1->CR1 = I2C_CR1_PE;
 }
 
@@ -45,7 +52,7 @@ static bool wait_flag(volatile uint32_t *reg, uint32_t mask, uint32_t value)
                                                            : I2C_BUS_ERROR;
             return false;
         }
-        if ((uint32_t)(board_millis() - transfer_start) >= 100U)
+        if ((uint32_t)(board_millis() - transfer_start) >= transfer_timeout_ms)
         {
             transfer_error = I2C_TIMEOUT;
             return false;
@@ -158,6 +165,11 @@ i2c_error_t board_i2c_console(const i2c_command_t *command, uint8_t rx[I2C_CONSO
     {
         __NOP(); /* Bus-free time >= 5 us at fixed HCLK. */
     }
+    /* Slow full-length write/read needs >100 ms even without clock stretching. */
+    transfer_timeout_ms =
+        ((uint32_t)(command->size + command->read_size + 2U) * 9000U + command->hz - 1U) /
+            command->hz +
+        100U;
     transfer_start = board_millis();
     transfer_error = I2C_OK;
     cycles = DWT->CYCCNT;
@@ -201,6 +213,11 @@ i2c_error_t board_i2c_console(const i2c_command_t *command, uint8_t rx[I2C_CONSO
         I2C1->CR1 |= I2C_CR1_STOP;
         I2C1->SR1 &= ~I2C_ERRORS;
         /* Bound cleanup too; no retry of payload after an uncertain partial write. */
+        /* Slow full-length write/read needs >100 ms even without clock stretching. */
+        transfer_timeout_ms =
+            ((uint32_t)(command->size + command->read_size + 2U) * 9000U + command->hz - 1U) /
+                command->hz +
+            100U;
         transfer_start = board_millis();
         while ((I2C1->SR2 & I2C_SR2_BUSY) != 0U && (uint32_t)(board_millis() - transfer_start) < 2U)
         {
