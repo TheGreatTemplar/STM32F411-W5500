@@ -17,6 +17,9 @@ class DmaModel:
         self.resets = 0
         self.starts = 0
         self.last = b''
+        self.payloads = []
+        self.mosi_modes = []
+        self.fail_response = False
         self.active_cs = 0
         self.hooks = [uc.hook_add(UC_HOOK_MEM_WRITE, self.write, begin=DMA, end=DMA + 0xFF),
                       uc.hook_add(UC_HOOK_MEM_WRITE, self.start, begin=SPI + 4, end=SPI + 7),
@@ -61,8 +64,12 @@ class DmaModel:
             assert cs in (1 << 12, 1 << 28)
             self.active_cs = cs
             self.last = bytes(uc.mem_read(self.get(TX + 12), count))
+            self.payloads.append(self.last)
+            self.mosi_modes.append((self.get(0x40020400) >> 30) & 3)
             self.started, self.phase, self.tail = True, 0, 0
             self.starts += 1
+            if self.fail_response and self.starts == 2:
+                self.fault = 'rx_te'
             self.put(SPI + 8, 130)
         elif value & 1:
             assert self.get(RX) & 1 and not self.get(TX) & 1, 'RX must be armed first'
@@ -116,6 +123,41 @@ class DmaModel:
 
 
 def run(uc, symbols, call):
+    # RFIC03 wiring: MOSI -- 2.2k -- DATA -- MISO. Two exact DMA blocks,
+    # one held active-high CS, MOSI released for the entire response block.
+    for read_size in (0, 1, 2, 256):
+        uc.mem_write(DMA, bytes(0x100))
+        uc.mem_write(SPI + 8, (2).to_bytes(4, 'little'))
+        uc.mem_write(0x40020400, (2 << 30).to_bytes(4, 'little'))
+        body = f'bus=2 mode=0 hz=375000 lsb=1 cs_high=1 format=hex wire=1 read={read_size}\nA1'.encode()
+        uc.mem_write(0x20010000, body)
+        uc.reg_write(UC_ARM_REG_R0, 0x20010000)
+        uc.reg_write(UC_ARM_REG_R1, len(body))
+        uc.reg_write(UC_ARM_REG_R2, 0x20018000)
+        assert call(uc, symbols['spi_command_parse']) == 1
+        model = DmaModel(uc, xor=0x0A)
+        uc.reg_write(UC_ARM_REG_R0, 0x20018000)
+        uc.reg_write(UC_ARM_REG_R1, 0x20018400)
+        assert call(uc, symbols['board_spi_console']) == 1
+        assert model.payloads == ([b'\xA1', bytes(read_size)] if read_size else [b'\xA1'])
+        assert model.mosi_modes == ([2, 0] if read_size else [2])
+        assert (model.get(0x40020400) >> 30) & 3 == 2
+        assert model.get(0x40020418) == 1 << 28
+        if read_size:
+            assert bytes(uc.mem_read(0x20018400, read_size)) == b'\x0A' * read_size
+        model.close()
+    print('SPI 3-wire: exact TX/RX DMA blocks, high CS held, MOSI Hi-Z, RX-only response and GPIO restore passed')
+    model = DmaModel(uc)
+    model.fail_response = True
+    uc.mem_write(SPI + 8, (2).to_bytes(4, 'little'))
+    uc.reg_write(UC_ARM_REG_R0, 0x20018000)
+    uc.reg_write(UC_ARM_REG_R1, 0x20018400)
+    assert call(uc, symbols['board_spi_console']) == 0
+    assert model.starts == 2 and model.mosi_modes == [2, 0]
+    assert (model.get(0x40020400) >> 30) & 3 == 2
+    assert model.get(0x40020418) == 1 << 28
+    assert not model.get(RX) & 1 and not model.get(TX) & 1
+    model.close()
     for length, hz, fault in [(1, 750000, None), (11, 12000000, None),
                               (11, 24000000, None), (11, 6000000, None),
                               (11, 24000000, None), (11, 24000000, None),

@@ -491,35 +491,36 @@
                 </fieldset>
                 <fieldset class="i2c-only i2c-options" hidden><legend>Адрес I2C · HEX</legend><label>0x<input id="i2c-address" value="50" maxlength="2" spellcheck="false" aria-label="7-битный адрес I2C"></label><span class="hint">7 бит · 08–77</span></fieldset>
                 <fieldset class="i2c-only i2c-options" hidden><legend>Операция I2C</legend><select id="i2c-operation" aria-label="Операция I2C"><option value="0">Запись</option><option value="1">Чтение</option><option value="2">Запись → чтение</option></select><label>RX · байт<input id="i2c-read" type="number" value="1" min="1" max="256" step="1" aria-label="Количество байт чтения"></label></fieldset>
+                <div class="spi-only"><label>Подключение SPI<select id="spi-wire"><option value="0">4 провода</option><option value="1">3 провода</option></select></label></div>
                 <div class="spi-selects"><label class="i2c-only" hidden>Частота<select id="i2c-hz"><option value="10000">10 кГц</option><option value="20000">20 кГц</option><option value="25000">25 кГц</option><option value="50000">50 кГц</option><option value="100000" selected>100 кГц</option><option value="200000">200 кГц</option><option value="250000">250 кГц</option><option value="400000">400 кГц</option><option value="500000">500 кГц · опытный</option><option value="800000">800 кГц · опытный</option><option value="1000000">1 МГц · опытный</option></select></label><label class="spi-only">Частота<select id="spi-hz"><option id="spi-legacy-rate" value="" hidden disabled>—</option><option value="187500">187,5 кГц</option><option value="375000">375 кГц</option><option value="750000" selected>750 кГц</option><option value="1500000">1,5 МГц</option><option value="3000000">3 МГц</option><option value="6000000">6 МГц</option><option value="12000000">12 МГц</option><option value="24000000">24 МГц</option></select></label>
                 <label>Формат<select id="spi-format"><option value="hex">HEX-байты</option><option value="ascii">ASCII-текст</option></select></label></div>
             </div>
-            <p class="hint" id="bus-hint">Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. Для чтения добавляй нужные 00/FF; байты RX без протокольной проверки не подтверждают ответ микросхемы.</p>
+            <p class="hint" id="bus-hint">Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. 4 провода: для чтения добавляй 00/FF. 3 провода: TX — набранные байты, затем MOSI отключается и принимается заданный RX через PB14. MOSI подключай к DATA через резистор, MISO — напрямую.</p>
             <div class="command-card">
                 <div class="command-heading"><div class="command-label"><label for="spi-command-0">Команда 1</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="spi-name-0" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 1, до 48 символов"><span class="name-remaining" id="spi-name-left-0" title="Осталось символов">48</span></div><p id="spi-message-0" class="command-message" role="status"></p></div>
                 <div class="command-editor"><textarea rows="1" id="spi-command-0" maxlength="768" spellcheck="false" aria-label="SPI-команда 1">9F 00 00 00</textarea><button type="button" id="spi-send-0"><span id="spi-send-label-0">Передать</span><span class="send-count" id="spi-send-count-0">0 Б</span></button></div>
-                <div class="cycle-row" data-cycle-bus="spi"><label><input type="checkbox" id="spi-cycle-0">В цикле</label><label><input type="checkbox" id="spi-delay-on-0" checked>Задержка</label><label><input type="number" id="spi-delay-0" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 1, мс">мс</label><select id="spi-timing-0" aria-label="Отсчёт задержки команды 1"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-0">0 ×</span></div>
+                <div class="cycle-row" data-cycle-bus="spi"><label class="spi-only spi-read-control">Ответ RX, байт <input type="number" id="spi-read-0" min="0" max="256" step="1" value="0" title="0 — только запись. В 3-проводном режиме после всех TX-байтов MOSI освобождается, ответ читается через MISO."></label><label><input type="checkbox" id="spi-cycle-0">В цикле</label><label><input type="checkbox" id="spi-delay-on-0" checked>Задержка</label><label><input type="number" id="spi-delay-0" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 1, мс">мс</label><select id="spi-timing-0" aria-label="Отсчёт задержки команды 1"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-0">0 ×</span></div>
                 <div class="result-title"><span>TX</span><span class="hint">Байты последней передачи к устройству</span></div><textarea rows="1" class="spi-output" id="spi-tx-0" readonly aria-label="TX команды 1">—</textarea>
                 <div class="result-title"><span>RX</span><span class="hint" id="rx-hint-0">Байты с MISO, принятые во время этой передачи</span></div><textarea rows="1" class="spi-output" id="spi-rx-0" readonly aria-label="RX команды 1">—</textarea>
             </div>
             <div class="command-card">
                 <div class="command-heading"><div class="command-label"><label for="spi-command-1">Команда 2</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="spi-name-1" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 2, до 48 символов"><span class="name-remaining" id="spi-name-left-1" title="Осталось символов">48</span></div><p id="spi-message-1" class="command-message" role="status"></p></div>
                 <div class="command-editor"><textarea rows="1" id="spi-command-1" maxlength="768" spellcheck="false" aria-label="SPI-команда 2"></textarea><button type="button" id="spi-send-1"><span id="spi-send-label-1">Передать</span><span class="send-count" id="spi-send-count-1">0 Б</span></button></div>
-                <div class="cycle-row" data-cycle-bus="spi"><label><input type="checkbox" id="spi-cycle-1">В цикле</label><label><input type="checkbox" id="spi-delay-on-1" checked>Задержка</label><label><input type="number" id="spi-delay-1" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 2, мс">мс</label><select id="spi-timing-1" aria-label="Отсчёт задержки команды 2"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-1">0 ×</span></div>
+                <div class="cycle-row" data-cycle-bus="spi"><label class="spi-only spi-read-control">Ответ RX, байт <input type="number" id="spi-read-1" min="0" max="256" step="1" value="0" title="0 — только запись. В 3-проводном режиме после всех TX-байтов MOSI освобождается, ответ читается через MISO."></label><label><input type="checkbox" id="spi-cycle-1">В цикле</label><label><input type="checkbox" id="spi-delay-on-1" checked>Задержка</label><label><input type="number" id="spi-delay-1" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 2, мс">мс</label><select id="spi-timing-1" aria-label="Отсчёт задержки команды 2"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-1">0 ×</span></div>
                 <div class="result-title"><span>TX</span><span class="hint">Байты последней передачи к устройству</span></div><textarea rows="1" class="spi-output" id="spi-tx-1" readonly aria-label="TX команды 2">—</textarea>
                 <div class="result-title"><span>RX</span><span class="hint" id="rx-hint-1">Байты с MISO, принятые во время этой передачи</span></div><textarea rows="1" class="spi-output" id="spi-rx-1" readonly aria-label="RX команды 2">—</textarea>
             </div>
             <div class="command-card">
                 <div class="command-heading"><div class="command-label"><label for="spi-command-2">Команда 3</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="spi-name-2" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 3, до 48 символов"><span class="name-remaining" id="spi-name-left-2" title="Осталось символов">48</span></div><p id="spi-message-2" class="command-message" role="status"></p></div>
                 <div class="command-editor"><textarea rows="1" id="spi-command-2" maxlength="768" spellcheck="false" aria-label="SPI-команда 3"></textarea><button type="button" id="spi-send-2"><span id="spi-send-label-2">Передать</span><span class="send-count" id="spi-send-count-2">0 Б</span></button></div>
-                <div class="cycle-row" data-cycle-bus="spi"><label><input type="checkbox" id="spi-cycle-2">В цикле</label><label><input type="checkbox" id="spi-delay-on-2" checked>Задержка</label><label><input type="number" id="spi-delay-2" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 3, мс">мс</label><select id="spi-timing-2" aria-label="Отсчёт задержки команды 3"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-2">0 ×</span></div>
+                <div class="cycle-row" data-cycle-bus="spi"><label class="spi-only spi-read-control">Ответ RX, байт <input type="number" id="spi-read-2" min="0" max="256" step="1" value="0" title="0 — только запись. В 3-проводном режиме после всех TX-байтов MOSI освобождается, ответ читается через MISO."></label><label><input type="checkbox" id="spi-cycle-2">В цикле</label><label><input type="checkbox" id="spi-delay-on-2" checked>Задержка</label><label><input type="number" id="spi-delay-2" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 3, мс">мс</label><select id="spi-timing-2" aria-label="Отсчёт задержки команды 3"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-2">0 ×</span></div>
                 <div class="result-title"><span>TX</span><span class="hint">Байты последней передачи к устройству</span></div><textarea rows="1" class="spi-output" id="spi-tx-2" readonly aria-label="TX команды 3">—</textarea>
                 <div class="result-title"><span>RX</span><span class="hint" id="rx-hint-2">Байты с MISO, принятые во время этой передачи</span></div><textarea rows="1" class="spi-output" id="spi-rx-2" readonly aria-label="RX команды 3">—</textarea>
             </div>
             <div class="command-card">
                 <div class="command-heading"><div class="command-label"><label for="spi-command-3">Команда 4</label><span class="hint">(до 256 байт)</span><input type="text" class="command-name" id="spi-name-3" maxlength="96" spellcheck="false" autocomplete="off" aria-label="Имя команды 4, до 48 символов"><span class="name-remaining" id="spi-name-left-3" title="Осталось символов">48</span></div><p id="spi-message-3" class="command-message" role="status"></p></div>
                 <div class="command-editor"><textarea rows="1" id="spi-command-3" maxlength="768" spellcheck="false" aria-label="SPI-команда 4"></textarea><button type="button" id="spi-send-3"><span id="spi-send-label-3">Передать</span><span class="send-count" id="spi-send-count-3">0 Б</span></button></div>
-                <div class="cycle-row" data-cycle-bus="spi"><label><input type="checkbox" id="spi-cycle-3">В цикле</label><label><input type="checkbox" id="spi-delay-on-3" checked>Задержка</label><label><input type="number" id="spi-delay-3" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 4, мс">мс</label><select id="spi-timing-3" aria-label="Отсчёт задержки команды 4"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-3">0 ×</span></div>
+                <div class="cycle-row" data-cycle-bus="spi"><label class="spi-only spi-read-control">Ответ RX, байт <input type="number" id="spi-read-3" min="0" max="256" step="1" value="0" title="0 — только запись. В 3-проводном режиме после всех TX-байтов MOSI освобождается, ответ читается через MISO."></label><label><input type="checkbox" id="spi-cycle-3">В цикле</label><label><input type="checkbox" id="spi-delay-on-3" checked>Задержка</label><label><input type="number" id="spi-delay-3" min="1" max="10000" step="1" value="10" aria-label="Задержка команды 4, мс">мс</label><select id="spi-timing-3" aria-label="Отсчёт задержки команды 4"><option value="0">После завершения</option><option value="1">От старта до старта</option></select><span class="cycle-count" id="spi-cycle-count-3">0 ×</span></div>
                 <div class="result-title"><span>TX</span><span class="hint">Байты последней передачи к устройству</span></div><textarea rows="1" class="spi-output" id="spi-tx-3" readonly aria-label="TX команды 4">—</textarea>
                 <div class="result-title"><span>RX</span><span class="hint" id="rx-hint-3">Байты с MISO, принятые во время этой передачи</span></div><textarea rows="1" class="spi-output" id="spi-rx-3" readonly aria-label="RX команды 4">—</textarea>
             </div>
@@ -651,6 +652,10 @@
         const originalText = new WeakMap();
         const originalAttributes = new WeakMap();
         const translations = {
+            "Подключение SPI": "SPI wiring",
+            "4 провода": "4-wire",
+            "3 провода": "3-wire",
+            "Ответ RX, байт": "RX reply, bytes",
             "Частота старого набора недоступна. Выбери новую перед передачей.": "Legacy preset rate is unavailable. Select a new rate before transmitting.",
             "Гц · требуется выбор": "Hz · select a new rate",
             "Тактирование": "Clock tree",
@@ -922,7 +927,7 @@
             "Маска": "Netmask",
             "Можно задать произвольную дату 2000–2099. Синхронизация берёт местное время компьютера только по нажатию кнопки.": "Set any date in 2000–2099. Computer local time is used only when you click Sync.",
             "На связи": "Online",
-            "Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. Для чтения добавляй нужные 00/FF; байты RX без протокольной проверки не подтверждают ответ микросхемы.": "Settings apply to all four commands. One transfer holds CS active; 8 bits per frame. Add 00/FF for read clocks. RX bytes alone do not confirm a valid device response.",
+            "Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. 4 провода: для чтения добавляй 00/FF. 3 провода: TX — набранные байты, затем MOSI отключается и принимается заданный RX через PB14. MOSI подключай к DATA через резистор, MISO — напрямую.": "Settings apply to all four commands. One transfer holds CS active; 8 bits per frame. Add 00/FF for read clocks. RX bytes alone do not confirm a valid device response.",
             "Не удалось обновить снимок. Предыдущие данные могут быть устаревшими.": "Snapshot update failed. Previous data may be stale.",
             "Некорректные данные календаря RTC": "Invalid RTC calendar data",
             "Некорректные команды": "Invalid commands",
@@ -1053,6 +1058,10 @@
             "Удалить выбранный набор из Flash?": "Delete the selected set from Flash?"
 };
         const japaneseTranslations = {
+            "Подключение SPI": "SPI接続",
+            "4 провода": "4線式",
+            "3 провода": "3線式",
+            "Ответ RX, байт": "受信バイト数",
             "Частота старого набора недоступна. Выбери новую перед передачей.": "旧設定の周波数は使用できません。送信前に新しい周波数を選択してください。",
             "Гц · требуется выбор": "Hz · 周波数を選択",
             "Тактирование": "クロック構成",
@@ -1302,7 +1311,7 @@
             "Маска": "サブネットマスク",
             "Можно задать произвольную дату 2000–2099. Синхронизация берёт местное время компьютера только по нажатию кнопки.": "2000～2099 年の任意の日付を設定できます。同期ボタンを押した場合のみ PC の現地時刻を使用します。",
             "На связи": "接続中",
-            "Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. Для чтения добавляй нужные 00/FF; байты RX без протокольной проверки не подтверждают ответ микросхемы.": "設定は 4 つのコマンドに共通です。1 回の転送中は CS を維持し、1 フレームは 8 ビットです。読み出しクロックには 00/FF を追加します。RX の値だけでは正常な応答を確認できません。",
+            "Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. 4 провода: для чтения добавляй 00/FF. 3 провода: TX — набранные байты, затем MOSI отключается и принимается заданный RX через PB14. MOSI подключай к DATA через резистор, MISO — напрямую.": "設定は 4 つのコマンドに共通です。1 回の転送中は CS を維持し、1 フレームは 8 ビットです。読み出しクロックには 00/FF を追加します。RX の値だけでは正常な応答を確認できません。",
             "Не удалось обновить снимок. Предыдущие данные могут быть устаревшими.": "診断情報を更新できませんでした。前のデータは古い可能性があります。",
             "Некорректные данные календаря RTC": "RTC のカレンダーデータが無効です",
             "Некорректные команды": "コマンドが無効です",
@@ -1461,6 +1470,7 @@
             }
         }
         const helpTips = {
+            "spi-wire": ["4 провода: одновременные TX/RX. 3 провода: TX через PB15 и резистор, затем PB15 освобождается, RX через PB14.", "4-wire: simultaneous TX/RX. 3-wire: TX via PB15 and a resistor, then PB15 becomes Hi-Z; RX via PB14.", "4線式：同時送受信。3線式：PB15と抵抗で送信後、PB15をHi-ZにしPB14で受信。"],
             "i2c-hz": [
                 "10…400 кГц: штатные режимы. 500/800 кГц и 1 МГц: опытные, фильтр выключен, нужны быстрые фронты и проверка осциллографом. Значение — расчётное, не измеренное.",
                 "10…400 kHz: normal modes. 500/800 kHz and 1 MHz: experimental, filter off; require fast edges and oscilloscope verification. Rate is calculated, not measured.",
@@ -1497,9 +1507,9 @@
                 "LSBは最下位ビットから送信します。機器仕様に合わせてください。"
             ],
             "spi-cs-high": [
-                "Активный HIGH: CS удерживается высоким весь пакет. После сброса PB12 тоже HIGH.",
-                "Active HIGH holds CS high for the whole packet. PB12 also starts HIGH after reset.",
-                "HIGH有効では転送中CSをHIGHに保持。リセット直後のPB12もHIGHです。"
+                "Активный HIGH: в покое LOW, весь обмен HIGH. До настройки PB12 — вход без подтяжек.",
+                "Active HIGH: idle LOW, entire transaction HIGH. PB12 is a floating input before configuration.",
+                "HIGH有効：待機LOW、転送中HIGH。設定前のPB12はプルなし入力です。"
             ],
             "i2c-address": [
                 "7-битный адрес без сдвига и R/W: 50 для 0x50, не A0.",
@@ -1689,6 +1699,10 @@
             for (const [id, texts] of Object.entries(helpTips))
             {
                 get(id).setAttribute('title', texts[language === 'ru' ? 0 : language === 'en' ? 1 : 2]);
+            }
+            for (let i = 0; i < 4; ++i)
+            {
+                get('spi-read-' + i).setAttribute('title', ['0 — только запись. 1…256 — ответ после всех TX-байтов, без фиктивных байтов в команде.', '0: write only. 1…256: response after all TX bytes. Do not append dummy bytes to the command.', '0：送信のみ。1〜256：全TX後の応答。ダミーバイトを追加しないでください。'][language === 'ru' ? 0 : language === 'en' ? 1 : 2]);
             }
 
         }
@@ -1895,6 +1909,43 @@
                 rtcDraftDirty = true;
             });
         }
+        function spiReadSize(index)
+        {
+            return !uartVisible && consoleBus === 2 && get('spi-wire').value === '1' ? Number(get('spi-read-' + index).value) : 0;
+        }
+        function spiReadError(index)
+        {
+            if (!uartVisible && consoleBus === 2 && get('spi-wire').value === '1' &&
+                !/^\d+$/.test(get('spi-read-' + index).value))
+            {
+                return 'RX: 0...256';
+            }
+            const value = spiReadSize(index);
+            return !Number.isInteger(value) || value < 0 || value > 256 ? 'RX: 0…256' : '';
+        }
+        function spiWiring()
+        {
+            const three = get('spi-wire').value === '1';
+            for (let i = 0; i < 4; ++i)
+            {
+                get('spi-read-' + i).disabled = !three || spiBusy || pendingSpi.length > 0;
+                if (consoleBus === 2)
+                {
+                    setText(get('rx-hint-' + i), three ? 'Байты, прочитанные от устройства' : 'Байты с MISO, принятые во время этой передачи');
+                }
+            }
+        }
+        get('spi-wire').addEventListener('change', spiWiring);
+        for (let i = 0; i < 4; ++i)
+        {
+            get('spi-read-' + i).addEventListener('input', () =>
+            {
+                markDirty();
+                const error = spiReadError(i);
+                spiMessage(i, error, !!error);
+            });
+        }
+        spiWiring();
         function spiMode()
         {
             for (let i = 0; i < 4; ++i)
@@ -1911,6 +1962,14 @@
             const busy = spiBusy || spiConfigBusy || pendingSpiConfig !== null || pendingSpi.length > 0 || saveBusy || libraryBusy || storeWaiting;
             get('bus-spi').disabled = busy;
             get('bus-i2c').disabled = busy;
+            if (!cycleRunning && !cycleWriting)
+            {
+                for (const field of document.querySelectorAll('.spi-settings input, .spi-settings select'))
+                {
+                    field.disabled = busy || (field.id === 'i2c-read' && get('i2c-operation').value === '0');
+                }
+                spiWiring();
+            }
             cycleLock();
         }
         function updateCommandCounts()
@@ -1926,10 +1985,10 @@
         }
         function captureConsole()
         {
-            const ids = ['spi-hz', 'spi-format', 'i2c-hz', 'i2c-address', 'i2c-operation', 'i2c-read', 'library-name'];
+            const ids = ['spi-wire', 'spi-hz', 'spi-format', 'i2c-hz', 'i2c-address', 'i2c-operation', 'i2c-read', 'library-name'];
             for (let i = 0; i < 4; ++i)
             {
-                ids.push('spi-delay-' + i, 'spi-timing-' + i, 'spi-name-' + i, 'spi-command-' + i, 'spi-tx-' + i, 'spi-rx-' + i);
+                ids.push('spi-read-' + i, 'spi-delay-' + i, 'spi-timing-' + i, 'spi-name-' + i, 'spi-command-' + i, 'spi-tx-' + i, 'spi-rx-' + i);
             }
             return {values: Object.fromEntries(ids.map(id => [id, get(id).value])),
                 checks: Object.fromEntries([...Array.from({length: 4}, (_, i) => 'spi-cycle-' + i), ...Array.from({length: 4}, (_, i) => 'spi-delay-on-' + i), 'spi-msb','spi-lsb','spi-cs-low','spi-cs-high',...Array.from({length: 4}, (_, i) => 'spi-mode-' + i)].map(id => [id, get(id).checked])),
@@ -2002,11 +2061,12 @@
                 el.hidden = bus !== 1;
             }
             setSpiRate(get('spi-hz').value);
+            spiWiring();
             get('bus-spi').setAttribute('aria-pressed', String(bus === 2));
             get('bus-i2c').setAttribute('aria-pressed', String(bus === 1));
             setText(get('bus-title'), bus === 2 ? 'SPI2 · внешнее устройство' : 'I2C1 · внешнее устройство');
             setText(get('bus-pins'), bus === 2 ? 'PB13 SCK · PB14 MISO · PB15 MOSI · PB12 CS · логика 3,3 В · общий GND' : 'PB8 SCL · PB9 SDA · подтяжки к 3,3 В · общий GND');
-            setText(get('bus-hint'), bus === 2 ? 'Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. Для чтения добавляй нужные 00/FF; байты RX без протокольной проверки не подтверждают ответ микросхемы.' :
+            setText(get('bus-hint'), bus === 2 ? 'Настройки общие для четырёх команд. Одна передача — один CS, 8 бит на кадр. 4 провода: для чтения добавляй 00/FF. 3 провода: TX — набранные байты, затем MOSI отключается и принимается заданный RX через PB14. MOSI подключай к DATA через резистор, MISO — напрямую.' :
                 'Настройки общие для четырёх команд. Адрес 7-битный. Запись → чтение использует повторный START без STOP. Для чтения пустые TX допустимы; длина RX задаётся отдельно.');
             for (let i = 0; i < 4; ++i)
             {
@@ -2094,14 +2154,14 @@
             }
             spiButtons();
             pendingSpiConfig = {mode: spiMode(), hz: Number(get('spi-hz').value),
-                lsb: get('spi-lsb').checked ? 1 : 0, cs_high: get('spi-cs-high').checked ? 1 : 0};
+                lsb: get('spi-lsb').checked ? 1 : 0, cs_high: get('spi-cs-high').checked ? 1 : 0, wire: Number(get('spi-wire').value)};
             pendingSpiConfig.body = 'bus=2 mode=' + pendingSpiConfig.mode + ' hz=' + pendingSpiConfig.hz +
-                ' lsb=' + pendingSpiConfig.lsb + ' cs_high=' + pendingSpiConfig.cs_high + ' format=hex\n';
+                ' lsb=' + pendingSpiConfig.lsb + ' cs_high=' + pendingSpiConfig.cs_high + ' wire=' + pendingSpiConfig.wire + ' format=hex\n';
             setText(get('spi-config-status'), 'Применение настроек SPI…');
             busButtons();
             wakeUpdate();
         }
-        function settingsLine()
+        function settingsLine(index = null)
         {
             if (uartVisible)
             {
@@ -2119,7 +2179,8 @@
             return 'bus=2 mode=' + spiMode() + ' hz=' + get('spi-hz').value +
                 ' lsb=' + (get('spi-lsb').checked ? 1 : 0) +
                 ' cs_high=' + (get('spi-cs-high').checked ? 1 : 0) +
-                ' format=' + get('spi-format').value;
+                ' format=' + get('spi-format').value + ' wire=' + get('spi-wire').value +
+                (index === null ? '' : ' read=' + spiReadSize(index));
         }
         function formatHexInput(field)
         {
@@ -2152,7 +2213,7 @@
         }
         function draftSnapshot()
         {
-            return JSON.stringify([get('library-name').value || '', settingsLine(), cycleWords(), ...Array.from({length: 4}, (_, i) => [get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value, commandText(i)])]);
+            return JSON.stringify([get('library-name').value || '', settingsLine(), Array.from({length: 4}, (_, i) => spiReadSize(i)), cycleWords(), ...Array.from({length: 4}, (_, i) => [get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value, commandText(i)])]);
         }
         function markDirty()
         {
@@ -2203,13 +2264,13 @@
                 return;
             }
             const text = commandText(index);
-            const error = i2cSettingsError() || validateText(text, consoleBus === 1 && get('i2c-operation').value === '1');
+            const error = spiReadError(index) || i2cSettingsError() || validateText(text, consoleBus === 1 && get('i2c-operation').value === '1');
             if (error)
             {
                 spiMessage(index, error, true);
                 return;
             }
-            const request = {index, endpoint: consoleBus === 1 ? '/api/i2c' : '/api/spi', body: settingsLine() + '\n' + text, sequence: ++spiSequence, queuedAt: performance.now()};
+            const request = {index, endpoint: consoleBus === 1 ? '/api/i2c' : '/api/spi', body: settingsLine(index) + '\n' + text, sequence: ++spiSequence, queuedAt: performance.now()};
             pendingSpi.push(request);
             get('spi-rx-' + index).value = '—';
             spiMessage(index, '№' + request.sequence + ' · команда принята в очередь');
@@ -2249,7 +2310,7 @@
             }
             for (let i = 0; i < 4; ++i)
             {
-                const error = commandNameError(get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value) || (uartVisible ? (texts[i] && !uartCount(i) ? 'Проверь параметры USART и данные команды.' : '') : validateText(texts[i], true));
+                const error = spiReadError(i) || commandNameError(get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value) || (uartVisible ? (texts[i] && !uartCount(i) ? 'Проверь параметры USART и данные команды.' : '') : validateText(texts[i], true));
                 if (error || texts[i].length > 768)
                 {
                     if (uartVisible)
@@ -2274,7 +2335,8 @@
             }
             const names = Array.from({length: 4}, (_, i) => get((uartVisible ? 'uart-name-' : 'spi-name-') + i).value || '');
             const snapshot = settingsLine() + '\nlengths=' + texts.map((text) => text.length).join(',') + '\n' + texts.join('') +
-                '\nnames=' + names.map(name => new TextEncoder().encode(name).length).join(',') + '\n' + names.join('') + '\ncycle=' + cycleWords().join(',') + '\n';
+                '\nnames=' + names.map(name => new TextEncoder().encode(name).length).join(',') + '\n' + names.join('') + '\ncycle=' + cycleWords().join(',') + '\n' +
+                (!uartVisible && consoleBus === 2 ? 'spi_rx=' + Array.from({length: 4}, (_, i) => spiReadSize(i)).join(',') + '\n' : '');
             pendingSave = 'save ' + (asNew ? 192 : selectedSet) + ' ' + new TextEncoder().encode(name).length + '\n' + name + '\n' + snapshot;
             saveFingerprint = draftSnapshot();
             saveBusy = true;
@@ -2349,6 +2411,12 @@
                     setSpiRate(settings.hz);
                 }
                 get('spi-format').value = settings.format;
+                get('spi-wire').value = String(settings.wire || 0);
+                for (let i = 0; i < 4; ++i)
+                {
+                    get('spi-read-' + i).value = String(data.spi_rx?.[i] || 0);
+                }
+                spiWiring();
                 get('spi-lsb').checked = !!settings.lsb;
                 get('spi-msb').checked = !settings.lsb;
                 get('spi-cs-high').checked = !!settings.cs_high;
@@ -2611,7 +2679,7 @@
                 queueSpiConfig();
             });
         }
-        for (const id of ['spi-hz', 'spi-format', 'spi-msb', 'spi-lsb', 'spi-cs-low', 'spi-cs-high'])
+        for (const id of ['spi-wire', 'spi-hz', 'spi-format', 'spi-msb', 'spi-lsb', 'spi-cs-low', 'spi-cs-high'])
         {
             get(id).addEventListener('change', () =>
             {
@@ -3961,7 +4029,7 @@
                         }
                         const text = commandText(i);
                         const error = uartVisible ? (!uartCount(i) ? 'Проверь параметры USART и данные команды.' : '') :
-                            i2cSettingsError() || validateText(text, consoleBus === 1 && get('i2c-operation').value === '1');
+                            spiReadError(i) || i2cSettingsError() || validateText(text, consoleBus === 1 && get('i2c-operation').value === '1');
                         if (error)
                         {
                             if (uartVisible)
@@ -3974,7 +4042,7 @@
                             }
                             return;
                         }
-                        command = uartVisible ? 'tx format=' + get('uart-format').value + ' eol=' + get('uart-eol').value + '\n' + text : settingsLine() + '\n' + text;
+                        command = uartVisible ? 'tx format=' + get('uart-format').value + ' eol=' + get('uart-eol').value + '\n' + text : settingsLine(i) + '\n' + text;
                     }
                     requests.push('delay=' + (delayOn ? delay : 0) + ' timing=' + timing + ' bytes=' + new TextEncoder().encode(command).length + '\n' + command);
                 }

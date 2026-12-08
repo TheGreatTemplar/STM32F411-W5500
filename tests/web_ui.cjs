@@ -181,6 +181,10 @@ const context = vm.createContext({
         },
         querySelectorAll(selector)
         {
+            if (selector === '.spi-settings input, .spi-settings select')
+            {
+                return [...elements.values()].filter(element => ['spi-wire','spi-hz','spi-format','spi-msb','spi-lsb','spi-cs-low','spi-cs-high','i2c-hz','i2c-address','i2c-operation','i2c-read', ...Array.from({length:4}, (_, i) => 'spi-mode-' + i)].includes(element.id));
+            }
             if (selector === '.spi-only' || selector === '.i2c-only')
             {
                 return [];
@@ -353,9 +357,12 @@ const context = vm.createContext({
                     command_names.push(new TextDecoder().decode(nameBytes.slice(0, size)));
                     nameBytes = nameBytes.slice(size);
                 }
-                const cycle = nameBytes.length ? new TextDecoder().decode(nameBytes).trim().slice(6).split(',').map(Number) : [0,0,0,0];
+                const suffix = new TextDecoder().decode(nameBytes).trim().split('\n');
+                const cycle = nameBytes.length ? suffix[0].slice(6).split(',').map(Number) : [0,0,0,0];
+                const spi_rx = suffix.find(line => line.startsWith('spi_rx='))?.slice(7).split(',').map(Number) || [0,0,0,0];
+                settings.wire = Number(fields.wire || 0);
                 assert.equal(cycle.length, 4);
-                Object.assign(saved, {id, name, has_saved: true, settings, commands, command_names, cycle});
+                Object.assign(saved, {id, name, has_saved: true, settings, commands, command_names, cycle, spi_rx});
                 libraryRecords.set(id, structuredClone(saved));
                 flashBusy = true;
                 return {ok: true, json: async () => ({...saved, busy: true})};
@@ -426,6 +433,12 @@ const context = vm.createContext({
             if (failSpiTransport)
             {
                 throw new Error('Network failure');
+            }
+            if (options.body.includes('wire=1'))
+            {
+                const [header, payload] = options.body.split('\n');
+                const read = Number(/read=(\d+)/.exec(header)[1]);
+                return {ok:true, json:async()=>({mode:0,hz:375000,count:1,tx:payload.replace(/\s/g,''),rx:'0A'.repeat(read),transfer_us:55})};
             }
             return {ok: !failSpi, text: async () => 'Invalid SPI command',
                 json: async () => ({bus: 2, mode: 3, hz: 1000000, count: 4,
@@ -638,7 +651,7 @@ async function test()
     assert.equal(requests.length, beforeSpi + 1);
     assert.equal(requests.at(-1).url, '/api/spi');
     assert.equal(requests.at(-1).options.body,
-        'bus=2 mode=3 hz=750000 lsb=0 cs_high=0 format=hex\n9F 00 00 00');
+        'bus=2 mode=3 hz=750000 lsb=0 cs_high=0 format=hex wire=0 read=0\n9F 00 00 00');
     assert.equal(elements.get('spi-tx-0').value, '9F 00 00 00');
     assert.equal(elements.get('spi-rx-0').value, 'EF 40 15 00');
     assert.equal(elements.get('spi-send-0').disabled, false);
@@ -680,7 +693,7 @@ async function test()
     await vm.runInContext('update()', context);
     assert.equal(requests.at(-1).url, '/api/library');
     assert.match(requests.at(-1).options.body, /^save 63 7\nDefault\n/);
-    assert.match(requests.at(-1).options.body, /lengths=5,5,0,5\n9F 00AA BB01 02\nnames=0,0,0,0\n\ncycle=0,0,0,0\n$/);
+    assert.match(requests.at(-1).options.body, /lengths=5,5,0,5\n9F 00AA BB01 02\nnames=0,0,0,0\n\ncycle=0,0,0,0\nspi_rx=0,0,0,0\n$/);
     assert.equal(elements.get('store-save').disabled, true);
     vm.runInContext('nextStorePoll = 0', context);
     await vm.runInContext('update()', context);
@@ -1277,7 +1290,26 @@ async function test()
         assert.equal(vm.runInContext("get('i2c-hz').value = '" + rate + "'; i2cSettingsError()", context), '');
     }
     assert.notEqual(vm.runInContext("get('i2c-hz').value = '1000001'; i2cSettingsError()", context), '');
-    console.log('Web UI: SPI/I2C, USART DMA terminal/loopback/no retry, library, queue, RTC, Flash and About passed');
+    await vm.runInContext("uartVisible = false; consoleBus = 2; pendingSpiConfig = null; get('spi-wire').value = '1'; get('spi-read-0').value = '2'; get('spi-command-0').value = 'A1'; get('spi-format').value = 'hex'; get('spi-hz').value = '375000'; spiWiring()", context);
+    elements.get('spi-send-0').click();
+    await vm.runInContext('update()', context);
+    assert.match(requests.findLast(item => item.url === '/api/spi').options.body, /wire=1 read=2\nA1$/);
+    assert.equal(elements.get('spi-rx-0').value, '0A 0A');
+    for (const invalid of ['', '-1', '257', '1.5', 'x'])
+    {
+        elements.get('spi-read-0').value = invalid;
+        assert.notEqual(vm.runInContext('spiReadError(0)', context), '');
+    }
+    await vm.runInContext("get('spi-read-0').value = '256'; get('spi-read-1').value = '1'; get('spi-read-2').value = '0'; get('spi-read-3').value = '2'; get('library-name').value = 'RFIC03'; cycleRunning = false; cycleWriting = false; pendingSpiConfig = null; queueSave(true); update()", context);
+    assert.match(requests.findLast(item => item.options?.body?.startsWith('save ')).options.body, /spi_rx=256,1,0,2\n$/);
+    await vm.runInContext('update(); update()', context);
+    await vm.runInContext('draftDirty = false; showStore(' + JSON.stringify(saved) + ', true)', context);
+    assert.equal(elements.get('spi-wire').value, '1');
+    assert.equal(elements.get('spi-read-0').value, '256');
+    await vm.runInContext("get('spi-wire').value = '0'; spiWiring()", context);
+    assert.equal(elements.get('spi-read-0').disabled, true);
+    assert.equal(vm.runInContext('spiReadSize(0)', context), 0);
+    console.log('Web UI: 3-wire TX/RX lengths, validation, save/load, old sets, SPI/I2C/USART, cycles and diagnostics passed');
 }
 
 test().catch((error) =>

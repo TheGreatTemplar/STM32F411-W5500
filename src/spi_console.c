@@ -70,8 +70,8 @@ bool spi_stored_hz_valid(uint32_t hz)
 
 static bool parse_command(const char *text, size_t size, spi_command_t *command, bool stored)
 {
-    static const char *const names[6] = {"bus", "mode", "hz", "lsb", "cs_high", "format"};
-    uint32_t values[5] = {0U};
+    static const char *const names[8] = {"bus", "mode", "hz", "lsb", "cs_high", "format", "wire", "read"};
+    uint32_t values[8] = {0U};
     uint32_t seen = 0U;
     bool ascii = false;
     size_t offset = 0U;
@@ -102,7 +102,7 @@ static bool parse_command(const char *text, size_t size, spi_command_t *command,
             ++offset;
         }
         stop = offset;
-        for (key = 0U; key < 6U; ++key)
+        for (key = 0U; key < 8U; ++key)
         {
             if ((strlen(names[key]) == equal - start) &&
                 (memcmp(text + start, names[key], equal - start) == 0))
@@ -110,7 +110,7 @@ static bool parse_command(const char *text, size_t size, spi_command_t *command,
                 break;
             }
         }
-        if ((key == 6U) || ((seen & (1UL << key)) != 0U))
+        if ((key == 8U) || ((seen & (1UL << key)) != 0U))
         {
             return false;
         }
@@ -129,8 +129,9 @@ static bool parse_command(const char *text, size_t size, spi_command_t *command,
             return false;
         }
     }
-    if ((seen != 63U) || (offset >= size) || (values[0] != 2U) || (values[1] > 3U) ||
-        (values[3] > 1U) || (values[4] > 1U))
+    if (((seen & 63U) != 63U) || (offset >= size) || (values[0] != 2U) || (values[1] > 3U) ||
+        (values[3] > 1U) || (values[4] > 1U) || values[6] > 1U || values[7] > 256U ||
+        (values[6] == 0U && values[7] != 0U))
     {
         return false;
     }
@@ -138,6 +139,8 @@ static bool parse_command(const char *text, size_t size, spi_command_t *command,
     command->hz = values[2];
     command->lsb_first = values[3];
     command->cs_high = values[4];
+    command->three_wire = values[6];
+    command->read_size = values[7];
     {
         spi_clock_plan_t plan;
         if (stored ? !spi_stored_hz_valid(command->hz) : !spi_clock_plan(command->hz, &plan))

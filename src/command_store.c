@@ -45,8 +45,11 @@ typedef struct
     uint32_t command_name_sizes[COMMAND_STORE_COUNT];
     char command_names[COMMAND_STORE_COUNT][COMMAND_STORE_NAME_BYTES];
     uint32_t cycle[COMMAND_STORE_COUNT];
+    uint32_t three_wire;
+    uint16_t spi_read[COMMAND_STORE_COUNT];
 } store_record_t;
 
+#define V6_BYTES offsetof(store_record_t, three_wire)
 #define V5_BYTES offsetof(store_record_t, cycle)
 #define V3_BYTES offsetof(store_record_t, command_name_sizes)
 #define V4_BYTES (V3_BYTES + 16U + 4U * 128U)
@@ -74,7 +77,7 @@ static uint32_t generation;
 static uint32_t selected_id;
 static uint32_t target_id;
 
-typedef char record_must_fit_sector[(sizeof(store_record_t) < SECTOR_BYTES) ? 1 : -1];
+typedef char record_must_fit_sector[(sizeof(store_record_t) <= SECTOR_BYTES) ? 1 : -1];
 
 typedef enum
 {
@@ -138,6 +141,7 @@ static size_t record_bytes(const store_record_t *record)
            : record->version == 3U ? V3_BYTES
            : record->version == 4U ? V4_BYTES
            : record->version == 5U ? V5_BYTES
+           : record->version == 6U ? V6_BYTES
                                    : sizeof(*record);
 }
 
@@ -174,7 +178,12 @@ static void normalize(store_record_t *record)
     {
         memset(record->cycle, 0, sizeof(record->cycle));
     }
-    record->version = 6U;
+    if (record->version < 7U)
+    {
+        record->three_wire = 0U;
+        memset(record->spi_read, 0, sizeof(record->spi_read));
+    }
+    record->version = 7U;
 }
 
 static uint32_t block_crc(const void *record, size_t size)
@@ -333,7 +342,7 @@ static bool uart_settings_valid(const store_record_t *record)
 static bool valid_record(const store_record_t *record)
 {
     uint32_t i;
-    if ((record->magic != STORE_MAGIC) || (record->version < 1U || record->version > 6U) ||
+    if ((record->magic != STORE_MAGIC) || (record->version < 1U || record->version > 7U) ||
         (record->commit != STORE_COMMIT) || (record->payload_size != record_bytes(record) - 24U) ||
         (record->crc != record_crc(record)) || (record->mode > 3U) || (record->lsb > 1U) ||
         (record->cs_high > 1U) || (record->ascii > 1U))
@@ -372,6 +381,12 @@ static bool valid_record(const store_record_t *record)
     }
     for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
     {
+        if (record->version >= 7U && (record->three_wire > 1U || record->spi_read[i] > 256U ||
+            ((record->three_wire == 0U || record->bus != 2U) && record->spi_read[i] != 0U) ||
+            (record->bus != 2U && record->three_wire != 0U)))
+        {
+            return false;
+        }
         if (record->version >= 6U && record->cycle[i] != 0U &&
             (record->cycle[i] > 40003U || ((record->cycle[i] >> 2U) == 0U && (record->cycle[i] & 2U) != 0U)))
         {
@@ -674,6 +689,7 @@ static bool parse_snapshot(const char *body, size_t size)
         candidate.lsb = command.lsb_first;
         candidate.cs_high = command.cs_high;
         candidate.ascii = command.ascii;
+        candidate.three_wire = command.three_wire;
     }
     offset = header + 1U;
     if ((size - offset < 8U) || (memcmp(body + offset, "lengths=", 8U) != 0))
@@ -797,6 +813,34 @@ static bool parse_snapshot(const char *body, size_t size)
             candidate.cycle[i] = value;
         }
     }
+    if (offset != size)
+    {
+        if (candidate.bus != 2U || size - offset < 7U || memcmp(body + offset, "spi_rx=", 7U) != 0)
+        {
+            return false;
+        }
+        offset += 7U;
+        for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
+        {
+            uint32_t value = 0U;
+            size_t digits = 0U;
+            while (offset < size && body[offset] >= '0' && body[offset] <= '9')
+            {
+                value = value * 10U + (uint32_t)(body[offset++] - '0');
+                if (value > 256U)
+                {
+                    return false;
+                }
+                ++digits;
+            }
+            if (digits == 0U || offset == size || body[offset++] != (i == 3U ? '\n' : ',') ||
+                (candidate.three_wire == 0U && value != 0U))
+            {
+                return false;
+            }
+            candidate.spi_read[i] = (uint16_t)value;
+        }
+    }
     return offset == size;
 }
 
@@ -818,7 +862,7 @@ static void begin_write(uint32_t id)
     system_job = false;
     job_bytes = sizeof(candidate);
     candidate.magic = STORE_MAGIC;
-    candidate.version = 6U;
+    candidate.version = 7U;
     candidate.sequence = generation + 1U;
     candidate.payload_size = sizeof(candidate) - 24U;
     candidate.commit = UINT32_MAX;
@@ -1360,7 +1404,7 @@ size_t command_storage_json(char *json, size_t capacity)
         "\"capacity\":%lu,\"sector_bytes\":%lu,\"slot_bytes\":%lu,"
         "\"bank_bytes\":%lu,\"slots\":%u,\"system_bytes\":%lu,"
         "\"unallocated_bytes\":%lu,\"help_bytes\":%lu,\"system_sequence\":%lu,"
-        "\"record_version\":6,\"record_bytes\":%lu,"
+        "\"record_version\":7,\"record_bytes\":%lu,"
         "\"jedec\":\"%02X%02X%02X\","
         "\"spi\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu},"
         "\"i2c\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu},\"usart\":{\"used\":%lu,\"blocked\":%lu,\"free\":%lu}}",
@@ -1428,6 +1472,8 @@ size_t command_store_json(char *json, size_t capacity)
     put_uint(&writer, current.lsb);
     put_text(&writer, ",\"cs_high\":");
     put_uint(&writer, current.cs_high);
+    put_text(&writer, ",\"wire\":");
+    put_uint(&writer, current.three_wire);
     put_text(&writer, ",\"format\":");
     put_text(&writer, current.ascii != 0U ? "\"ascii\"" : "\"hex\"");
     put_text(&writer, ",\"bus\":");
@@ -1464,6 +1510,15 @@ size_t command_store_json(char *json, size_t capacity)
             put_char(&writer, ',');
         }
         put_uint(&writer, current.cycle[i]);
+    }
+    put_text(&writer, "],\"spi_rx\":[");
+    for (i = 0U; i < COMMAND_STORE_COUNT; ++i)
+    {
+        if (i != 0U)
+        {
+            put_char(&writer, ',');
+        }
+        put_uint(&writer, current.spi_read[i]);
     }
     put_text(&writer, "]}");
     if (writer.ok == 0U || writer.used >= capacity)

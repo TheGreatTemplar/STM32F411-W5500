@@ -16,6 +16,8 @@ typedef struct
     size_t size;
     uint8_t tx[SPI_CONSOLE_MAX_BYTES];
     uint32_t ascii;
+    uint32_t three_wire;
+    uint32_t read_size;
 } spi_command_t;
 
 typedef struct

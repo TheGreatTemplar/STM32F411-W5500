@@ -28,7 +28,7 @@ static uint32_t uart_minimum = 100U;
 bool board_spi_console(const spi_command_t *command, uint8_t rx[256])
 {
     sent[sent_count++ % 32U] = command->tx[0];
-    memset(rx, 0xA5, command->size);
+    memset(rx, 0xA5, command->three_wire != 0U ? command->read_size : command->size);
     DWT->CYCCNT += transfer_us * BOARD_CYCLES_PER_US;
     return !fail;
 }
@@ -159,5 +159,19 @@ int test_entry(void)
     command_cycle_poll();
     CHECK(!command_cycle_running());
     CHECK(command_cycle_json(json, sizeof(json)) != 0U && strstr(json, "\"error\":4") != NULL);
+    {
+        const char command[] = "bus=2 mode=0 hz=375000 lsb=1 cs_high=1 format=hex wire=1 read=256\nA1";
+        char body[512];
+        int size = snprintf(body, sizeof(body),
+            "start bus=2 mask=1\ndelay=10 timing=0 bytes=%lu\n%s"
+            "delay=0 timing=0 bytes=0\ndelay=0 timing=0 bytes=0\ndelay=0 timing=0 bytes=0\n",
+            (unsigned long)(sizeof(command) - 1U), command);
+        CHECK(size > 0 && command_cycle_control(body, (size_t)size) == 0U);
+        command_cycle_poll();
+        CHECK(command_cycle_json(json, sizeof(json)) != 0U);
+        CHECK(strstr(json, "\"rx\":\"A5A5A5") != NULL);
+        CHECK(strstr(json, "\"minimum_us\":5483") != NULL);
+        CHECK(command_cycle_control("stop\n", 5U) == 0U);
+    }
     return 0;
 }

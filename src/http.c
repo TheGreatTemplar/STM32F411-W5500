@@ -298,6 +298,7 @@ static bool spi_response(http_client_t *client, bool config)
     char rx_hex[SPI_CONSOLE_MAX_BYTES * 2U + 1U];
     size_t offset;
     size_t i;
+    size_t rx_size;
     int count;
     char settings[160];
     for (offset = 0U; offset + 4U <= client->used; ++offset)
@@ -331,9 +332,10 @@ static bool spi_response(http_client_t *client, bool config)
             return response(client, 409U, "Conflict", "text/plain", "SPI busy\n", 9U, "");
         }
         count = snprintf(client->body, sizeof(client->body),
-                         "{\"applied\":true,\"mode\":%lu,\"hz\":%lu,\"lsb\":%lu,\"cs_high\":%lu}",
+                         "{\"applied\":true,\"mode\":%lu,\"hz\":%lu,\"lsb\":%lu,\"cs_high\":%lu,\"wire\":%lu}",
                          (unsigned long)command.mode, (unsigned long)command.hz,
-                         (unsigned long)command.lsb_first, (unsigned long)command.cs_high);
+                         (unsigned long)command.lsb_first, (unsigned long)command.cs_high,
+                         (unsigned long)command.three_wire);
         return count > 0 && (size_t)count < sizeof(client->body) &&
                response(client, 200U, "OK", "application/json", client->body, (size_t)count, "");
     }
@@ -352,17 +354,21 @@ static bool spi_response(http_client_t *client, bool config)
     {
         tx_hex[i * 2U] = digits[command.tx[i] >> 4U];
         tx_hex[i * 2U + 1U] = digits[command.tx[i] & 15U];
+    }
+    rx_size = command.three_wire != 0U ? command.read_size : command.size;
+    for (i = 0U; i < rx_size; ++i)
+    {
         rx_hex[i * 2U] = digits[rx[i] >> 4U];
         rx_hex[i * 2U + 1U] = digits[rx[i] & 15U];
     }
     tx_hex[command.size * 2U] = '\0';
-    rx_hex[command.size * 2U] = '\0';
+    rx_hex[rx_size * 2U] = '\0';
     count = snprintf(client->body, sizeof(client->body),
                      "{\"bus\":2,\"mode\":%lu,\"hz\":%lu,\"lsb\":%lu,\"cs_high\":%lu,"
-                     "\"count\":%lu,\"tx\":\"%s\",\"rx\":\"%s\",\"transfer_us\":%lu}",
+                     "\"count\":%lu,\"read_count\":%lu,\"tx\":\"%s\",\"rx\":\"%s\",\"transfer_us\":%lu}",
                      (unsigned long)command.mode, (unsigned long)command.hz,
                      (unsigned long)command.lsb_first, (unsigned long)command.cs_high,
-                     (unsigned long)command.size, tx_hex, rx_hex,
+                     (unsigned long)command.size, (unsigned long)rx_size, tx_hex, rx_hex,
                      (unsigned long)board_spi_console_duration_us());
     return (count > 0) && ((size_t)count < sizeof(client->body)) &&
            response(client, 200U, "OK", "application/json", client->body, (size_t)count, "");

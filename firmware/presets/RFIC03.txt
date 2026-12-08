@@ -1,0 +1,7 @@
+bus=2 mode=0 hz=375000 lsb=1 cs_high=1 format=hex wire=1
+lengths=2,2,2,2
+A19FADA9
+names=8,10,8,8
+Read R16Status R15Read R22Read R20
+cycle=0,0,0,0
+spi_rx=1,1,1,1

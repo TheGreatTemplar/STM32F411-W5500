@@ -1,6 +1,7 @@
 #include "board.h"
 #include "i2c_console.h"
 #include "spi_console.h"
+#include <string.h>
 
 static volatile uint32_t tick_ms;
 static uint32_t spi_console_duration_us;
@@ -63,16 +64,15 @@ bool board_init(void)
     output_mode(GPIOA, 4U);
     output_mode(GPIOB, 2U); /* W5500 reset */
     output_mode(GPIOC, 13U);
-    GPIOB->BSRR = 1UL << 12U;
-    output_mode(GPIOB, 12U);
+    /* No known external CS polarity yet. Leave PB12 undriven until configured. */
+    GPIOB->MODER &= ~(3UL << 24U);
+    GPIOB->PUPDR &= ~(3UL << 24U);
     if (!board_clock_init())
     {
         GPIOC->BSRR = 1UL << 29U;
         return false;
     }
     /* Standalone bench: PB12 CS, PB13/14/15 SPI2 AF5. */
-    GPIOB->BSRR = 1UL << 12U;
-    output_mode(GPIOB, 12U);
     GPIOB->MODER = (GPIOB->MODER & ~0xFC000000UL) | 0xA8000000UL;
     GPIOB->AFR[1] = (GPIOB->AFR[1] & ~0xFFF00000UL) | 0x55500000UL;
     GPIOB->OSPEEDR |= 0xFC000000UL; /* Very high speed for up to 24 MHz SPI2. */
@@ -243,11 +243,14 @@ bool board_spi_console_config(const spi_command_t *command)
     spi_clock_plan_t plan;
     uint32_t cr1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI;
     if (command->mode > 3U || command->lsb_first > 1U || command->cs_high > 1U ||
+        command->three_wire > 1U || command->read_size > 256U ||
+        (command->three_wire == 0U && command->read_size != 0U) ||
         !spi_clock_plan(command->hz, &plan) || (SPI2->SR & SPI_SR_BSY) != 0U)
     {
         return false;
     }
     GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+    output_mode(GPIOB, 12U);
     SPI2->CR1 = 0U;
     if ((command->mode & 2U) != 0U)
     {
@@ -315,7 +318,8 @@ static bool spi2_dma_stop(uint32_t hz)
     return true;
 }
 
-bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_BYTES])
+static bool spi2_phase(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_BYTES],
+                       bool continuation, bool hold)
 {
     spi_clock_plan_t plan;
     uint32_t cr1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI;
@@ -333,10 +337,15 @@ bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_
         return false;
     }
     SPI2->CR2 = 0U;
-    SPI2->CR1 = 0U;
+    /* Preserve idle SCK polarity while CS remains asserted between phases. */
+    SPI2->CR1 = (command->mode & 2U) != 0U ? SPI_CR1_CPOL : 0U;
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-    GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+    if (!continuation)
+    {
+        GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+        output_mode(GPIOB, 12U);
+    }
     if ((command->mode & 2U) != 0U)
     {
         cr1 |= SPI_CR1_CPOL;
@@ -376,7 +385,10 @@ bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_
         DMA1_Stream3->CR |= DMA_SxCR_EN;
         SPI2->CR2 = SPI_CR2_RXDMAEN;
         DMA1_Stream4->CR |= DMA_SxCR_EN;
-        GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 12U : 28U);
+        if (!continuation)
+        {
+            GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 12U : 28U);
+        }
         __DSB();
         cycles = DWT->CYCCNT;
         SPI2->CR2 = SPI_CR2_RXDMAEN | SPI_CR2_TXDMAEN;
@@ -404,7 +416,10 @@ bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_
             }
         }
     }
-    GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+    if (!hold || !ok)
+    {
+        GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+    }
     spi_console_duration_us =
         (DWT->CYCCNT - cycles + plan.system_hz / 1000000U - 1U) / (plan.system_hz / 1000000U);
     SPI2->CR2 = 0U;
@@ -418,6 +433,49 @@ bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_
         RCC->APB1RSTR |= RCC_APB1RSTR_SPI2RST;
         RCC->APB1RSTR &= ~RCC_APB1RSTR_SPI2RST;
     }
+    return ok;
+}
+
+bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_BYTES])
+{
+    spi_command_t receive;
+    spi_clock_plan_t plan;
+    uint32_t duration;
+    bool ok;
+    if (command->mode > 3U || command->lsb_first > 1U || command->cs_high > 1U ||
+        command->size == 0U || command->size > SPI_CONSOLE_MAX_BYTES ||
+        !spi_clock_plan(command->hz, &plan) ||
+        command->three_wire > 1U || command->read_size > SPI_CONSOLE_MAX_BYTES ||
+        (command->three_wire == 0U && command->read_size != 0U))
+    {
+        return false;
+    }
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    duration = DWT->CYCCNT;
+    ok = spi2_phase(command, rx, false, command->three_wire != 0U && command->read_size != 0U);
+    if (ok && command->three_wire != 0U && command->read_size != 0U)
+    {
+        /* SCK is stopped after the last TX bit. PB14 remains AF5 input.
+         * Release PB15 before generating any response clocks. The series resistor
+         * limits the brief turnaround contention at the final command edge. */
+        GPIOB->MODER &= ~(3UL << 30U);
+        GPIOB->PUPDR &= ~(3UL << 30U);
+        __DSB();
+        receive = *command;
+        receive.size = command->read_size;
+        memset(receive.tx, 0, sizeof(receive.tx));
+        ok = spi2_phase(&receive, rx, true, false);
+    }
+    GPIOB->BSRR = 1UL << (command->cs_high != 0U ? 28U : 12U);
+    duration = DWT->CYCCNT - duration;
+    /* Restore the MOSI driver only after deselecting the device. */
+    GPIOB->MODER = (GPIOB->MODER & ~(3UL << 30U)) | (2UL << 30U);
+    __DSB();
     (void)board_spi_console_config(command);
+    if (command->three_wire != 0U)
+    {
+        spi_console_duration_us = (duration + BOARD_CYCLES_PER_US - 1U) / BOARD_CYCLES_PER_US;
+    }
     return ok;
 }

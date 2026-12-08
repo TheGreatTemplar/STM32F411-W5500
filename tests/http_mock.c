@@ -315,9 +315,9 @@ bool board_spi_console(const spi_command_t *command, uint8_t rx[SPI_CONSOLE_MAX_
 {
     size_t i;
     ++spi_calls;
-    for (i = 0U; i < command->size; ++i)
+    for (i = 0U; i < (command->three_wire != 0U ? command->read_size : command->size); ++i)
     {
-        rx[i] = command->tx[i] ^ 0xFFU;
+        rx[i] = command->three_wire != 0U ? 0x0AU : command->tx[i] ^ 0xFFU;
     }
     return !fail_console;
 }
@@ -896,6 +896,18 @@ int test_entry(void)
     pump(&adc);
     CHECK(strstr(output, "200 OK") != NULL && framing_ok());
     cycle_active = false;
+    {
+        const char body[] = "bus=2 mode=0 hz=375000 lsb=1 cs_high=1 format=hex wire=1 read=2\nA1";
+        prepare("GET / HTTP/1.1\r\n\r\n");
+        input_size = (size_t)snprintf(input, sizeof(input),
+            "POST /api/spi HTTP/1.1\r\nX-Device-Control: 1\r\nContent-Length: %lu\r\n\r\n%s",
+            (unsigned long)(sizeof(body) - 1U), body);
+        pump(&adc);
+        CHECK(strstr(output, "200 OK") != NULL && framing_ok());
+        CHECK(strstr(output, "\"tx\":\"A1\"") != NULL);
+        CHECK(strstr(output, "\"rx\":\"0A0A\"") != NULL);
+        CHECK(strstr(output, "\"count\":1,\"read_count\":2") != NULL);
+    }
     return 0;
 }
 

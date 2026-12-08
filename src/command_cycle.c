@@ -118,7 +118,7 @@ static uint32_t control_request(const char *body, size_t size)
             item->delay > 10000U || !token(&text, end, " timing=") ||
             !number(&text, end, &item->timing) ||
             (item->timing > 1U || (item->delay == 0U && item->timing != 0U)) ||
-            !token(&text, end, " bytes=") || !number(&text, end, &bytes) || bytes > 839U ||
+            !token(&text, end, " bytes=") || !number(&text, end, &bytes) || bytes > 1023U || (new_bus == 3U && bytes > 839U) ||
             !token(&text, end, "\n") || bytes > (size_t)(end - text))
         {
             return 1U;
@@ -133,7 +133,7 @@ static uint32_t control_request(const char *body, size_t size)
                 {
                     return 1U;
                 }
-                bits = (uint64_t)command->size * 8U * 1000000U;
+                bits = ((uint64_t)command->size + command->read_size) * 8U * 1000000U;
                 item->minimum_us = (uint32_t)((bits + command->hz - 1U) / command->hz);
             }
             else if (new_bus == 1U)
@@ -273,7 +273,8 @@ void command_cycle_poll(void)
             running = false;
             return;
         }
-        item->rx_size = item->command.spi.size;
+        item->rx_size = item->command.spi.three_wire != 0U
+                            ? item->command.spi.read_size : item->command.spi.size;
     }
     else if (bus == 1U)
     {

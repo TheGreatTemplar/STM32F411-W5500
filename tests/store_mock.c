@@ -482,7 +482,7 @@ int test_entry(void)
     {
         uint8_t *record = media + OLD_BASE + i * 4096U;
         uint32_t word;
-        if (record[4] != 6U)
+        if (record[4] != 7U)
         {
             continue;
         }
@@ -775,6 +775,34 @@ int test_entry(void)
         CHECK(finish_save());
         init_store();
         CHECK(command_library_load(128U) == STORE_NOT_FOUND);
+    }
+    /* A 4096-byte v7 record keeps four independent RX sizes and wire mode.
+     * The old v6 CRC covers only 4084 bytes and defaults back to four wires. */
+    {
+        static const char snapshot[] = "bus=2 mode=0 hz=375000 lsb=1 cs_high=1 format=hex wire=1\n"
+            "lengths=2,2,2,2\nA19FA3AD\nnames=0,0,0,0\n\ncycle=0,0,0,0\nspi_rx=1,2,256,0\n";
+        uint8_t *record;
+        uint32_t word;
+        memset(media, 0xFF, sizeof(media));
+        init_store();
+        CHECK(command_library_save(COMMAND_LIBRARY_NEW, "RFIC03", 6U, snapshot, sizeof(snapshot) - 1U) == STORE_OK);
+        CHECK(finish_save());
+        init_store();
+        CHECK(command_library_load(0U) == STORE_OK);
+        CHECK(command_store_json(json, sizeof(json)) != 0U);
+        CHECK(strstr(json, "\"wire\":1") != NULL && strstr(json, "\"spi_rx\":[1,2,256,0]") != NULL);
+        record = media + OLD_BASE;
+        CHECK(record[4] == 7U);
+        word = 6U;
+        memcpy(record + 4U, &word, 4U);
+        word = 4084U - 24U;
+        memcpy(record + 12U, &word, 4U);
+        word = sized_crc(record, 4084U);
+        memcpy(record + 16U, &word, 4U);
+        init_store();
+        CHECK(command_library_load(0U) == STORE_OK);
+        CHECK(command_store_json(json, sizeof(json)) != 0U);
+        CHECK(strstr(json, "\"wire\":0") != NULL && strstr(json, "\"spi_rx\":[0,0,0,0]") != NULL);
     }
     return 0;
 }
