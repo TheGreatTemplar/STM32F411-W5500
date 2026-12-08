@@ -3061,7 +3061,7 @@
                     }
                     const result = await reply.json();
                     get('spi-tx-' + spi.index).value = result.tx.match(/../g).join(' ');
-                    get('spi-rx-' + spi.index).value = result.rx.match(/../g).join(' ');
+                    get('spi-rx-' + spi.index).value = (result.rx.match(/../g) || []).join(' ') || '—';
                     spiMessage(spi.index, '№' + spi.sequence + ' · передано ' + result.count + ' байт · CS: ' + result.transfer_us + ' мкс · отклик: ' + Math.round(performance.now() - spi.queuedAt) + ' мс · режим ' + result.mode + ' · ' + result.hz + ' Гц');
                     return;
                 }

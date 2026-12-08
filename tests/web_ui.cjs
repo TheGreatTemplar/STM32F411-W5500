@@ -1295,6 +1295,16 @@ async function test()
     await vm.runInContext('update()', context);
     assert.match(requests.findLast(item => item.url === '/api/spi').options.body, /wire=1 read=2\nA1$/);
     assert.equal(elements.get('spi-rx-0').value, '0A 0A');
+    await vm.runInContext("get('spi-read-0').value = '0'; get('spi-command-0').value = 'A0 0B'", context);
+    const writesBefore = requests.filter(item => item.url === '/api/spi').length;
+    elements.get('spi-send-0').click();
+    await vm.runInContext('update()', context);
+    assert.equal(requests.filter(item => item.url === '/api/spi').length, writesBefore + 1);
+    assert.equal(elements.get('spi-tx-0').value, 'A0 0B');
+    assert.equal(elements.get('spi-rx-0').value, '—');
+    assert.ok(!elements.get('spi-message-0').className.includes('input-error'));
+    assert.match(elements.get('spi-message-0').textContent, /передано/);
+    await vm.runInContext("get('spi-command-0').value = 'A1'", context);
     for (const invalid of ['', '-1', '257', '1.5', 'x'])
     {
         elements.get('spi-read-0').value = invalid;
